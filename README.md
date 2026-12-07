@@ -80,7 +80,7 @@ python -m pytest -q tests
 
 Claude Code 에서는 `auction-analyze` 스킬이 위 단계와 agent 병렬 호출을 대신한다. 연결할 것:
 - MCP: `.mcp.json`(경매레이더·korean-law·TaxDoctor). korean-law 는 `LAW_OC` 환경변수(선택).
-- 플러그인: `claude plugin marketplace add chrisryugj/korean-law-mcp && claude plugin install korean-law@korean-law-marketplace`, `claude plugin marketplace add hany202507/finance-ai-skills && claude plugin install tax@finance-ai-skills accounting@finance-ai-skills`
+- 플러그인: `claude plugin marketplace add chrisryugj/korean-law-mcp && claude plugin install korean-law@korean-law-marketplace`, `claude plugin marketplace add GwakJunwoo/finance-ai-skills && claude plugin install tax@finance-ai-skills accounting@finance-ai-skills`
 - k-skill: `npx --yes skills add NomaDamas/k-skill --all -g`
 
 > 경매레이더 예상 범위는 예상이며 낙찰가를 보장하지 않는다. 입찰상한은 예상낙찰가가 아니라 본인 조건의 최대치다. 투자 권유·법률/세무 자문이 아니다.

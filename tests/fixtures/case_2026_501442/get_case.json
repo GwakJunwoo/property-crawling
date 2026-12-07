@@ -1,0 +1,42 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:55",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002402026013050144211?from=ai_mcp",
+ "_note": "경매레이더 커넥터 응답에서 분석에 쓰는 필드만 옮김(2026-12-07 수집)",
+ "case": {
+  "case_no": "2026타경501442",
+  "court": "인천지방법원",
+  "item_no": 1,
+  "address": "인천광역시 서구 청라동 162-22 청라에일린의뜰 3층318호",
+  "property_type": "오피스텔",
+  "appraisal_price": 81000000,
+  "min_bid_price": 39690000,
+  "sale_date": "2026-12-10",
+  "status": "진행 중",
+  "area_m2": 32.5,
+  "min_price_ratio": 0.49,
+  "fail_count": 2,
+  "last_result": null,
+  "rights_badge": "안전"
+ },
+ "risk_flags": [],
+ "appraisal_points": {
+  "items": [
+   {
+    "item": "이용상태",
+    "text": "공부상 주용도는 업무시설(오피스텔)임."
+   },
+   {
+    "item": "건물의 구조",
+    "text": "철근콘크리트구조 12층 건물 내 제3층 제318호 (사용승인일 : 2011.09.02.)"
+   },
+   {
+    "item": "토지이용계획 및 제한상태",
+    "text": "일반상업지역, 지구단위계획구역, 경제자유구역(2022-01-03), 성장관리권역"
+   }
+  ]
+ }
+}

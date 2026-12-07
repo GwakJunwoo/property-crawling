@@ -1,0 +1,71 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:55",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002402026013050144211?from=ai_mcp",
+ "_note": "경매레이더 커넥터 응답에서 분석에 쓰는 필드만 옮김(2026-12-07 수집)",
+ "state": "ready",
+ "case": {
+  "case_no": "2026타경501442",
+  "court": "인천지방법원",
+  "item_no": 1,
+  "address": "인천광역시 서구 청라동 162-22 청라에일린의뜰 3층318호",
+  "property_type": "오피스텔",
+  "appraisal_price": 81000000,
+  "min_bid_price": 39690000,
+  "sale_date": "2026-12-10",
+  "status": "진행 중"
+ },
+ "schedule": [
+  {
+   "date": "2026-10-02",
+   "kind": "매각기일",
+   "result": "유찰",
+   "min_bid_price": 81000000
+  },
+  {
+   "date": "2026-11-10",
+   "kind": "매각기일",
+   "result": "유찰",
+   "min_bid_price": 56700000
+  },
+  {
+   "date": "2026-12-10",
+   "kind": "매각기일",
+   "result": "진행",
+   "min_bid_price": 39690000
+  },
+  {
+   "date": "2026-12-17",
+   "kind": "매각결정기일",
+   "result": "진행"
+  }
+ ],
+ "sale_spec_remarks": [
+  {
+   "field": "매각으로 소멸되지 않는 권리",
+   "text": "을구 순위 5번 주택임차권등기(다만 주택도시보증공사의 말소동의 확약서가 제출됨)"
+  }
+ ],
+ "status_survey": {
+  "occupancy": [
+   {
+    "relation": "임차인점유",
+    "tenant_count": 1
+   }
+  ]
+ },
+ "filings": [
+  {
+   "date": "2026-05-27",
+   "filing": "채권자 소송대리인 법OOO OOOOOOOOO 대항력 포기 확약서 제출"
+  }
+ ],
+ "case_dates": {
+  "case_received": "20260213",
+  "auction_started": "20260220",
+  "dividend_demand_deadline": "20260427"
+ }
+}

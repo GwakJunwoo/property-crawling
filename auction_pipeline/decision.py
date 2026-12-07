@@ -22,7 +22,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 
-from .analysis import document_risk, funding, location, valuation
+from .analysis import document_risk, funding, location, rights as rights_mod, valuation
 from .bundle import CaseBundle
 from .profile import InvestorProfile
 
@@ -41,6 +41,7 @@ class Decision:
     location: dict
     document_risk: dict
     opinions: dict
+    rights: dict = field(default_factory=dict)
     open_checks: list[str] = field(default_factory=list)
     resolved: list[dict] = field(default_factory=list)
     rejected_resolutions: list[dict] = field(default_factory=list)
@@ -97,7 +98,8 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
     opinions = opinions or {}
     v = valuation.analyze(b, today, (opinions.get("broker") or {}).get("extra_anchors"))
     loc = location.analyze(b, p.strategy)
-    dr = document_risk.analyze(b, p, today)
+    ra = rights_mod.analyze(b)  # 권리분석이 먼저: 이후 모든 모듈이 이 결과를 받는다
+    dr = document_risk.analyze(b, p, today, rights=ra)
 
     # REVIEW 해소 처리
     resolved, rejected = [], []
@@ -125,7 +127,7 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
     rejected += tax_rejected
 
     extra = float((opinions.get("risk_manager") or {}).get("extra_premium") or 0.0)
-    bc = funding.solve(b, p, v, dr, extra_premium=extra)
+    bc = funding.solve(b, p, v, dr, extra_premium=extra, rights=ra)
 
     reasons: list[str] = []
     kills = dr.by_severity("KILL")
@@ -174,6 +176,7 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
         location=loc.to_dict(),
         document_risk=dr.to_dict(),
         opinions=opinions,
+        rights=ra.to_dict(),
         open_checks=checks,
         resolved=resolved + [{"agent": "tax", "code": t["key"], "basis": t.get("basis")} for t in tax_applied],
         rejected_resolutions=rejected,

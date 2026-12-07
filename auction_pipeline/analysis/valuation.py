@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import json
 import re
 import statistics
 from dataclasses import dataclass, field
@@ -17,7 +18,8 @@ from datetime import date
 
 from ..bundle import CaseBundle, Evidence
 
-HALF_LIFE_MONTHS = 12.0  # 거래 12개월 지나면 가중치 절반
+HALF_LIFE_MONTHS = 12.0
+json_dumps = lambda o: json.dumps(o, ensure_ascii=False)  # 거래 12개월 지나면 가중치 절반
 
 
 @dataclass
@@ -112,7 +114,23 @@ def analyze(b: CaseBundle, today: date | None = None, extra_anchors: list[dict] 
     flags: list[dict] = []
     recent_trade_n = 0
 
-    # 1) 최근 실거래(경매레이더 실거래 비교기 VX-C): 가장 현재에 가까운 시장 증거
+    area = b.case.get("area_m2")
+
+    # 1) 개별 실거래(comparable_trades): 같은 면적(±5%)이면 가중치를 높게, 시점 감쇠 적용
+    same_area_recent = 0
+    for i, t in enumerate(b.get("get_market_value", "comparable_trades", []) or []):
+        d = _parse_month(t.get("traded_month"))
+        if not d or not t.get("price"):
+            continue
+        age = _months_between(d, today)
+        same = bool(area and t.get("area_m2") and abs(t["area_m2"] / area - 1) <= 0.05)
+        if same and age <= 12:
+            same_area_recent += 1
+        anchors.append(Anchor(f"실거래 {t.get('traded_month')} {t.get('floor', '?')}층{'' if same else ' (면적 다름)'}",
+                              int(t["price"]), (1.5 if same else 0.5) * _decay(age), age,
+                              b.ev("get_market_value", f"comparable_trades.{i}.price")))
+
+    # 2) 실거래 평균(VX-C): 면적대가 넓고 편차가 크면, 또는 같은 면적 최근 거래가 따로 있으면 가중치를 낮춘다
     for j in b.get("get_market_value", "judgments", []) or []:
         if j.get("code") != "VX-C" or j.get("result") == "해당 자료 없음":
             continue
@@ -121,14 +139,26 @@ def analyze(b: CaseBundle, today: date | None = None, extra_anchors: list[dict] 
         n = int(re.sub(r"\D", "", facts.get("표본", "0")) or 0)
         last = _parse_month(facts.get("최근 거래"))
         age = _months_between(last, today) if last else 6.0
-        recent_trade_n = n
+        rng = [int(x.replace(",", "")) for x in re.findall(r"([\d,]+)\s*만원", facts.get("범위", ""))]
+        spread = (max(rng) / min(rng)) if len(rng) == 2 and min(rng) > 0 else None
+        w = 3.0 * min(n, 5) / 5 * _decay(age)
+        notes = [f"표본 {n}건, 최근 거래 {facts.get('최근 거래')}, 면적대 {facts.get('면적대')}"]
+        if spread and spread > 1.5:
+            w *= 0.3
+            notes.append(f"범위 {facts.get('범위')} 편차 커서 가중치 축소")
+            flags.append({"code": "WIDE_TRADE_AVERAGE", "severity": "INFO",
+                          "message": f"경매레이더 실거래 평균({facts.get('범위')}, 면적대 {facts.get('면적대')})은 편차가 커서 낮게 반영했습니다."})
+        if same_area_recent >= 2:
+            w *= 0.3
+            notes.append("같은 면적 최근 거래가 따로 있어 축소")
+        elif not (spread and spread > 1.5) and age <= 12:
+            recent_trade_n = n
         if avg:
-            w = 3.0 * min(n, 5) / 5 * _decay(age)
-            anchors.append(Anchor("최근 실거래 평균", int(avg), w, age,
-                                  b.ev("get_market_value", "estimate.real_trade_average"),
-                                  f"표본 {n}건, 최근 거래 {facts.get('최근 거래')}"))
+            anchors.append(Anchor("실거래 평균(경매레이더)", int(avg), w, age,
+                                  b.ev("get_market_value", "estimate.real_trade_average"), "; ".join(notes)))
+    recent_trade_n = max(recent_trade_n, same_area_recent)
 
-    # 2) 경매레이더 추정 시세
+    # 3) 경매레이더 추정 시세
     est = b.get("get_market_value", "estimate.estimated_market_value")
     if est:
         est_asof = _parse_month(b.get("get_market_value", "estimate.as_of"))
@@ -136,14 +166,20 @@ def analyze(b: CaseBundle, today: date | None = None, extra_anchors: list[dict] 
         anchors.append(Anchor("경매레이더 추정 시세", int(est), 2.0 * _decay(age), age,
                               b.ev("get_market_value", "estimate.estimated_market_value")))
 
-    # 3) 과거 실거래 개별 사례(시점 감쇠 강하게 적용)
-    for i, t in enumerate(b.get("get_market_value", "comparable_trades", []) or []):
-        d = _parse_month(t.get("traded_month"))
-        if not d or not t.get("price"):
-            continue
-        age = _months_between(d, today)
-        anchors.append(Anchor(f"과거 실거래 {t.get('traded_month')} {t.get('floor', '?')}층", int(t["price"]),
-                              0.5 * _decay(age), age, b.ev("get_market_value", f"comparable_trades.{i}.price")))
+    # 3-1) 매도 호가(VX-N): 호가는 실거래보다 높게 형성된다. 경매레이더 실측 격차(오피스텔 약 12%)만큼 낮춰 약하게 반영
+    ask = b.get("get_market_value", "estimate.asking_price_middle")
+    vxn = next((j for j in b.get("get_market_value", "judgments", []) or [] if j.get("code") == "VX-N"), None)
+    if ask and vxn and vxn.get("result") != "해당 자료 없음":
+        gap = 0.12
+        m = re.search(r"약\s*\+?(\d+)%", json_dumps(vxn))
+        if m:
+            gap = int(m.group(1)) / 100
+        anchors.append(Anchor("매도 호가(격차 보정)", int(ask * (1 - gap)), 0.8, 0.5,
+                              b.ev("get_market_value", "estimate.asking_price_middle"),
+                              f"호가 중앙 {ask:,} − 경매레이더 실측 호가–실거래 격차 {gap:.0%}"))
+        if not recent_trade_n:
+            flags.append({"code": "ASKING_ONLY", "severity": "WARN",
+                          "message": "실거래 없이 호가로만 가치를 추정했습니다. 현장 탐문으로 실제 거래 가능 가격을 확인하세요."})
 
     # 4) 감정가(법원 감정평가). 경매 진행 기간만큼 시점이 늦다
     appraisal = b.case.get("appraisal_price")

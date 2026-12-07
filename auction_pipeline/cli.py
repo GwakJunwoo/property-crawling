@@ -16,7 +16,7 @@ from datetime import date
 from pathlib import Path
 
 from . import ledger as ledger_mod
-from .analysis import document_risk, location, valuation
+from .analysis import document_risk, location, rights, valuation
 from .bundle import CASE_TOOLS, OPTIONAL_TOOLS, CaseBundle
 from .decision import decide, load_opinions
 from .profile import InvestorProfile
@@ -64,11 +64,13 @@ def cmd_analyze(a) -> int:
     b = CaseBundle.load(root)
     p = InvestorProfile.load(a.profile)
     t = _today(a)
+    ra = rights.analyze(b)
     out = {
         "case": b.case,
+        "rights": ra.to_dict(),
         "valuation": valuation.analyze(b, t).to_dict(),
         "location": location.analyze(b, p.strategy).to_dict(),
-        "document_risk": document_risk.analyze(b, p, t).to_dict(),
+        "document_risk": document_risk.analyze(b, p, t, rights=ra).to_dict(),
         "reconcile": b.reconcile(),
         "missing_tools": b.missing_tools(),
     }

@@ -225,6 +225,21 @@ rules:
     story: 안 본 것은 위험이 없는 것이 아니다.
     checks: [누락 도구 재수집]
 
+  SOURCE_HAS_NO_DATA:
+    title: 출처에 자료 없음(입지·건축물대장 등)
+    severity: WARN
+    story: 경매레이더에 해당 판정이 아직 없다. 없는 자료는 다른 출처(k-skill 건축물대장·지도)나 현장으로 메운다.
+    checks: [k-skill building-register-search 로 대장 확인, 지도로 역·버스 거리 확인]
+
+  NON_OPPOSABLE_OCCUPANT:
+    title: 대항력 없는 점유자(명도 대상)
+    severity: WARN
+    story: >-
+      말소기준 뒤에 전입한 점유자는 보증금을 떠안지 않지만, 집을 비워 주지 않으면 인도명령·강제집행까지 시간과 비용이 든다.
+      단기매도 전략에서는 명도 기간이 곧 보유기간·이자 비용이다.
+    legal_topics: [민사집행법 제136조 부동산 인도명령]
+    checks: [잔금 납부와 동시에 인도명령 신청(대금 납부 후 6개월 내), 점유자 접촉·이사 협의, 명도 기간을 보유기간에 반영]
+
   DATA_STALE:
     title: 데이터 시점 오래됨
     severity: WARN
@@ -236,6 +251,107 @@ rules:
     severity: WARN
     story: 가격이 바닥까지 갔다는 것은 시장이 아는 숨은 문제가 있다는 신호일 수 있다.
     checks: [유찰 사유 가설을 세우고 하나씩 반증]
+
+  # ---- 복잡한 소유권 문제(명세서 비고·감정평가 요항·등기 권리 원문 텍스트를 스캔)
+  PROVISIONAL_REGISTRATION:
+    title: 가등기
+    severity: REVIEW
+    registry_keywords: ["가등기"]
+    story: 말소기준보다 앞선 소유권이전청구권 가등기는 인수되어, 본등기가 되면 낙찰자가 소유권을 잃는다. 담보가등기인지 여부가 결론을 바꾼다.
+    legal_topics: [가등기담보 등에 관한 법률 제15조, 민사집행법 제91조 인수주의, 선순위 소유권이전청구권 가등기 인수 판례]
+    checks: [가등기 접수일과 말소기준일 비교, 담보가등기 여부(채권신고 유무) 확인]
+
+  INJUNCTION_REGISTRATION:
+    title: 가처분
+    severity: REVIEW
+    registry_keywords: ["가처분"]
+    story: 선순위 가처분은 인수된다. 후순위라도 건물철거·토지인도 청구권을 위한 토지소유자의 가처분은 소멸하지 않는다는 판례가 있다.
+    legal_topics: [민사집행법 제91조, 후순위 건물철거 가처분 인수 판례]
+    checks: [가처분 피보전권리 확인(등기부 원문)]
+
+  OWNERSHIP_DISPUTE_REGISTRY:
+    title: 소유권 다툼 표시(예고등기·환매특약 등)
+    severity: REVIEW
+    registry_keywords: ["예고등기", "환매", "소유권말소", "사해행위"]
+    story: 소유권 자체가 소송 중이거나 되돌려질 수 있다.
+    checks: [등기부 원문과 관련 소송 사건 확인]
+
+  LAND_RIGHT_UNREGISTERED:
+    title: 대지권 미등기
+    severity: REVIEW
+    text_keywords: ["대지권미등기", "대지권 미등기", "대지권 없음", "대지권없음"]
+    story: 대지권이 등기되지 않았으면 낙찰 후 대지지분을 따로 확보해야 하거나(분양대금 미납 등) 토지 소유자에게 지료·매도청구를 당할 수 있다. 대출도 어렵다.
+    legal_topics: [집합건물의 소유 및 관리에 관한 법률 제20조 전유부분과 대지사용권의 일체성, 대지권 미등기 경매 감정가 포함 여부 판례]
+    checks: [감정평가서에 대지권 가격 포함 여부, 분양대금 완납 여부, 토지 등기부 확인]
+
+  SEPARATE_LAND_REGISTRY:
+    title: 토지별도등기
+    severity: REVIEW
+    text_keywords: ["토지별도등기", "토지 별도등기", "별도등기"]
+    story: 집합건물 대지에 건물 신축 전 근저당 등이 남아 있으면, 매각조건에 따라 낙찰자가 인수할 수 있다.
+    legal_topics: [토지별도등기 인수 특별매각조건 판례]
+    checks: [토지 등기부 을구 확인, 명세서에 인수/소멸 조건 기재 확인]
+
+  PARTIAL_OBJECT_SALE:
+    title: 건물만·토지만 매각 / 제시외 건물
+    severity: REVIEW
+    text_keywords: ["건물만 매각", "토지만 매각", "건물만매각", "토지만매각", "제시외 건물", "제시외건물", "매각 제외", "매각제외"]
+    story: 토지와 건물 소유가 갈리면 법정지상권·지료·철거 분쟁이 생기고, 제시외 건물이 매각에서 빠지면 그 부분의 사용·철거가 문제 된다.
+    legal_topics: [민법 제366조 법정지상권, 제시외 건물 매각 포함 여부 판례]
+    checks: [명세서·감정평가서의 매각 대상 범위 확인]
+
+  # ---- 권리분석 엔진(analysis/rights.py)이 올리는 항목 — 파이프라인의 중심
+  BASELINE_MISMATCH:
+    title: 말소기준권리 불일치(독립 재계산 ≠ 경매레이더)
+    severity: REVIEW
+    story: 말소기준이 하루만 달라도 임차인 대항력과 선순위 권리 인수 여부가 뒤집힌다. 인수 판단 전체가 무너진다.
+    legal_topics: [민사집행법 제91조 인수주의와 소멸주의, 말소기준권리 판단 판례]
+    checks: [등기부등본 갑·을구 원본으로 최선순위 (근)저당·(가)압류·담보가등기·경매개시결정 일자 확인, 전세권자 배당요구 여부 확인]
+
+  BASELINE_UNKNOWN:
+    title: 말소기준권리 확인 불가
+    severity: REVIEW
+    story: 기준을 모르면 어떤 권리가 남는지 판단할 수 없다.
+    checks: [등기부등본 발급·확인]
+
+  RIGHT_MARK_DISAGREE:
+    title: 권리 인수/소멸 판정 불일치
+    severity: REVIEW
+    story: >-
+      등기 날짜로 다시 계산하면 '인수 후보'인데 경매레이더는 '소멸'로 표시한 권리가 있다. 확약·포기서 같은 서류에 기대 소멸로 본 경우,
+      그 서류의 효력이 부정되면 낙찰자가 그대로 떠안는다.
+    legal_topics: [민사집행법 제91조, 주택임대차보호법 제3조의3 임차권등기명령, 임차인 배당 포기·확약서 효력 판례]
+    checks: [불일치 권리의 등기 원문과 명세서 비고 대조, 확약·포기서 원본과 작성 주체(권리자 본인 여부) 확인]
+
+  OPPOSABILITY_DISAGREE:
+    title: 임차인 대항력 판정 불일치
+    severity: REVIEW
+    story: 전입일과 말소기준일로 다시 계산한 대항력이 경매레이더 표시와 다르다. 대항력이 있으면 보증금 인수, 없으면 명도 대상이다.
+    legal_topics: [주택임대차보호법 제3조 대항력(전입 다음날 0시)]
+    checks: [전입세대열람내역 확인, 확정일자·배당요구 여부 확인]
+
+  UNDERTAKING_INCONSISTENT:
+    title: 확약 포기액과 부담 판정 불일치
+    severity: REVIEW
+    story: 데이터 자체가 앞뒤가 맞지 않는다.
+    checks: [경매레이더 상세에서 임차인 부담 재확인]
+
+  UNDERTAKING_TAIL_EXCEEDS_CASH:
+    title: 확약 실패 시 추가 인수액이 가용현금 초과
+    severity: REVIEW
+    story: >-
+      확약·포기 효력이 부정되면 미배당 보증금을 낙찰자가 떠안는다. 그 금액이 가용현금보다 크면 잔금 이후 보증금 반환 소송에서
+      돈을 마련하지 못해 손실이 확정되거나 매도가 막힌다.
+    legal_topics: [주택임대차보호법 제3조 제4항 임차주택 양수인의 임대인 지위 승계]
+    checks: [확약 효력 법률 검토 완료 전 입찰 금지, 확약 실패 시나리오 상한을 입찰가 기준으로 채택할지 결정]
+
+  EVICTION_HARD:
+    title: 명도 난이도 높음
+    severity: WARN
+    story: >-
+      인도명령이 어렵거나(대항력·유치권 다툼) 점유자가 버틸 유인이 큰 경우 명도가 길어진다. 단기매도에서 명도 기간은 곧 이자·매도 지연이다.
+    legal_topics: [민사집행법 제136조 부동산 인도명령, 민사집행법 제258조 부동산 인도 강제집행]
+    checks: [현장 방문으로 실제 점유자 확인, 점유자별 명도 계획(협의금·인도명령·강제집행 일정) 작성, 비관 명도기간 상한도 감당 가능한지 확인]
 
   UNEXPLAINED_FLAG:
     title: 규칙으로 설명되지 않는 위험 표시

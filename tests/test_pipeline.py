@@ -16,6 +16,10 @@ V = {"verified": True}
 GO = lambda agent, **kw: {"agent": agent, "verdict": "GO", "summary": "ok", "findings": [], **kw}
 
 
+# 권리분석 엔진이 임차권등기를 독립 재계산해 RIGHT_MARK_DISAGREE 를 올리므로 변호사가 함께 확정해야 GO
+LAWYER_RESOLVES = ("BURDEN_RESOLVED_BY_UNDERTAKING", "LAND_PERMIT_ZONE", "RIGHT_MARK_DISAGREE")
+
+
 def _resolve(code):
     return {"code": code, "basis": "원문 확인", "citations": [{"id": "x", **V}]}
 
@@ -29,7 +33,7 @@ def test_fixture_decision_is_conditional(bundle, profile):
 
 def test_full_go_only_after_reviews_resolved_and_all_agents(bundle, profile):
     ops = {
-        "lawyer": GO("lawyer", resolved_findings=[_resolve("BURDEN_RESOLVED_BY_UNDERTAKING"), _resolve("LAND_PERMIT_ZONE")]),
+        "lawyer": GO("lawyer", resolved_findings=[_resolve(c) for c in LAWYER_RESOLVES]),
         "broker": GO("broker"),
         "risk_manager": GO("risk_manager"),
     }
@@ -38,7 +42,7 @@ def test_full_go_only_after_reviews_resolved_and_all_agents(bundle, profile):
     ops["tax"] = GO("tax")
     d = decide(bundle, profile, ops, TODAY)
     assert d.verdict == "입찰"
-    assert len(d.resolved) == 2
+    assert len(d.resolved) == len(LAWYER_RESOLVES)
 
 
 def test_unverified_citation_cannot_resolve(bundle, profile):
@@ -77,7 +81,7 @@ def test_tax_override_needs_verified_citation(bundle):
 def test_short_term_strategy_requires_gain_tax(bundle):
     p = InvestorProfile(cash_available=10**10, strategy="단기매도")
     ops = {a: GO(a) for a in ("broker", "risk_manager", "tax")}
-    ops["lawyer"] = GO("lawyer", resolved_findings=[_resolve("BURDEN_RESOLVED_BY_UNDERTAKING"), _resolve("LAND_PERMIT_ZONE")])
+    ops["lawyer"] = GO("lawyer", resolved_findings=[_resolve(c) for c in LAWYER_RESOLVES])
     d = decide(bundle, p, ops, TODAY)
     assert d.verdict == "조건부" and any("양도세" in r for r in d.reasons)
 
@@ -91,7 +95,7 @@ def test_opinion_schema_enforced(run_dir):
 def test_cli_end_to_end(run_dir, tmp_path):
     write_opinion(run_dir, "broker", GO("broker"))
     led = tmp_path / "ledger.jsonl"
-    assert main(["decide", str(run_dir), "--today", "2026-12-07", "--record", "--ledger", str(led)]) == 0
+    assert main(["--profile", str(tmp_path / "none.yaml"), "decide", str(run_dir), "--today", "2026-12-07", "--record", "--ledger", str(led)]) == 0
     d = json.loads((run_dir / "decision.json").read_text(encoding="utf-8"))
     report = (run_dir / "report.md").read_text(encoding="utf-8")
     assert d["verdict"] == "조건부"
@@ -161,3 +165,39 @@ def test_court_crawler_row(tmp_path):
     b = CaseBundle.load(__import__("conftest").CASE_DIR)
     b.crawler = row
     assert b.reconcile() == []
+
+
+def test_rights_engine_is_central(bundle, profile):
+    d = decide(bundle, profile, {}, TODAY)
+    r = d.rights
+    assert r["baseline_agree"]
+    lease = [x for x in r["rights"] if "임차권" in x["right"]][0]
+    assert lease["our_mark"] == "인수후보" and not lease["agree"]  # 레이더 '소멸'은 확약에 의존
+    codes = {f["code"] for f in d.document_risk["findings"]}
+    assert {"RIGHT_MARK_DISAGREE", "EVICTION_HARD"} <= codes
+    sc = {(x["scenario"], x["eviction"]): x for x in d.ceiling["rights_scenarios"]}
+    base, fails = sc[("base", "months_base")], sc[("undertaking_fails", "months_pessimistic")]
+    assert fails["assumed_burden"] > base["assumed_burden"]
+    assert (fails["no_loss_ceiling"] or 0) < base["no_loss_ceiling"]  # 확약이 깨지면 써도 되는 금액이 줄어든다
+    # 보유기간 = 프로필 + 명도기간
+    assert d.ceiling["cost_model"]["holding_months"] == profile.holding_months + r["eviction"]["months_base"]
+
+
+def test_undertaking_tail_vs_cash(bundle):
+    small = decide(bundle, InvestorProfile(cash_available=20_000_000), {}, TODAY)
+    big = decide(bundle, InvestorProfile(cash_available=10**10), {}, TODAY)
+    has = lambda d: any(f["code"] == "UNDERTAKING_TAIL_EXCEEDS_CASH" for f in d.document_risk["findings"])
+    assert has(small) and not has(big)
+
+
+def test_real_case_cheongna_rights_and_cash(profile):
+    """실물건(인천 2026타경501442): HUG 확약에 의존한 임차권 소멸 판정 + 가용현금 2천만 → 패스."""
+    from conftest import FIX
+    b = CaseBundle.load(FIX / "case_2026_501442")
+    p = InvestorProfile(cash_available=20_000_000, loan_ltv=0.6, holding_months=6, strategy="단기매도")
+    d = decide(b, p, {}, TODAY)
+    assert d.verdict == "패스" and not d.ceiling["feasible"]
+    names = {o["name"] for o in d.rights["occupants"]}
+    assert len(names) >= 2
+    sc = {x["scenario"]: x for x in d.ceiling["rights_scenarios"]}
+    assert sc["undertaking_fails"]["assumed_burden"] == 61_126_632

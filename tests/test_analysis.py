@@ -179,3 +179,34 @@ def test_position_vs_estimate_range(bundle, profile):
     expect = "below_range" if bc.ceiling < lo else "above_range" if bc.ceiling > hi else "in_range"
     assert bc.vs_estimate["position"] == expect
     assert bc.verify[0]["args"]["bid_amount"] == bc.ceiling
+
+
+def test_complex_ownership_rules(mutable_bundle, profile):
+    reg = mutable_bundle.raw["get_registry_summary"]["registry"]
+    reg[0]["entries"].append({"date": "2022-01-01", "right": "소유권이전청구권가등기", "mark": "인수"})
+    reg[0]["entries"].append({"date": "2024-01-01", "right": "가처분", "mark": "소멸"})
+    mutable_bundle.raw["get_court_records"]["sale_spec_remarks"].append({"text": "대지권미등기이며 토지별도등기 있음. 제시외 건물 매각 제외"})
+    dr = document_risk.analyze(mutable_bundle, profile, TODAY)
+    codes = {f.code for f in dr.findings}
+    assert {"PROVISIONAL_REGISTRATION", "INJUNCTION_REGISTRATION", "LAND_RIGHT_UNREGISTERED",
+            "SEPARATE_LAND_REGISTRY", "PARTIAL_OBJECT_SALE", "REGISTRY_ASSUMED_RIGHT"} <= codes
+    assert dr.worst == "KILL"  # 인수 표시된 가등기
+
+
+def test_non_opposable_occupant_flagged(mutable_bundle, profile):
+    mutable_bundle.raw["get_tenant_burden"]["tenants"].append({"name": "김O진", "move_in_date": "2025-12-26", "opposable": "없음"})
+    dr = document_risk.analyze(mutable_bundle, profile, TODAY)
+    assert any(f.code == "NON_OPPOSABLE_OCCUPANT" for f in dr.findings)
+
+
+def test_rights_independent_recheck_flags_disagreements(mutable_bundle):
+    from auction_pipeline.analysis import rights
+    raw = mutable_bundle.raw
+    t = raw["get_tenant_burden"]["tenants"][0]
+    t["opposable"] = "있음"
+    t["move_in_date"] = "2099-01-01"  # 말소기준보다 늦은 전입인데 레이더는 '있음'
+    raw["get_registry_summary"]["baseline"]["date"] = "1999-01-01"  # 등기와 다른 말소기준
+    r = rights.analyze(mutable_bundle)
+    codes = {i["code"] for i in r.issues}
+    assert "BASELINE_MISMATCH" in codes
+    assert "OPPOSABILITY_DISAGREE" in codes

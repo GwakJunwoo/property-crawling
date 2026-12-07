@@ -138,7 +138,17 @@ class CaseBundle:
         return min(stamps) if stamps else None
 
     def missing_tools(self) -> list[str]:
-        return [t for t in CASE_TOOLS if not self.has(t)]
+        """수집 자체가 안 된 도구(파일 없음·오류)."""
+        return [t for t in CASE_TOOLS if t not in self.raw or not self.raw[t].get("ok", True)]
+
+    def empty_tools(self) -> list[str]:
+        """수집은 됐지만 출처에 자료가 없는 도구(found=false 또는 본문 비어 있음)."""
+        out = []
+        for t in CASE_TOOLS:
+            r = self.raw.get(t)
+            if r is not None and r.get("ok", True) and (r.get("found") is False or ("building" in r and r.get("building") is None)):
+                out.append(t)
+        return out
 
     # ---------- 교차 검증 ----------
     def reconcile(self) -> list[dict]:

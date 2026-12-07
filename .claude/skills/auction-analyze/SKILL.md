@@ -22,7 +22,7 @@ description: 부동산 경매 물건 탐색부터 최종 판정·입찰상한 �
 - 법원경매 크롤러 결과가 있으면 `auction_pipeline.sources.court_crawler.find_row()` 로 `runs/<key>/crawler.json` 을 만든다(교차검증).
 
 ## 3. 결정론적 분석
-`python -m auction_pipeline analyze runs/<key>` → `analysis.json`(적정가치·입지·서류위험·출처불일치·누락도구).
+`python -m auction_pipeline analyze runs/<key>` → `analysis.json`. **맨 앞은 `rights`(권리분석 엔진)**: 등기 날짜로 말소기준·인수/소멸·대항력을 독립 재계산해 경매레이더 표시와 대조하고, 점유자별 명도 난이도·기간과 인수부담 시나리오(기본·확약실패·꼬리)를 만든다. 서류위험·입찰상한(인수액·보유기간=프로필+명도기간, 시나리오별 손실없는 상한)·에이전트 검토가 모두 이 결과를 받는다. 이어서 적정가치·입지·서류위험·출처불일치·누락도구.
 
 ## 4. 에이전트 병렬 검토
 한 메시지에서 네 subagent 를 동시에 부른다. 각자 `runs/<key>/opinions/<name>.json` 을 쓴다.

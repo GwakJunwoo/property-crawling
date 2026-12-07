@@ -6,6 +6,53 @@ def _won(x) -> str:
     return "-" if x is None else f"{int(x):,}원"
 
 
+def _rights_section(r: dict, c: dict) -> list[str]:
+    """권리분석 — 리포트의 중심. 말소기준 → 권리별 인수/소멸 → 점유자·명도 → 시나리오별 손실없는 상한."""
+    if not r:
+        return []
+    L = ["## 권리분석 (핵심)"]
+    br, bo = r.get("baseline_radar") or {}, r.get("baseline_ours") or {}
+    L.append(f"- 말소기준권리: 경매레이더 {br.get('date')} {br.get('basis') or ''} / 등기 재계산 {bo.get('date')} {bo.get('right') or ''} "
+             f"→ {'일치' if r.get('baseline_agree') else '**불일치 또는 확인 불가**'}")
+    if r.get("rights"):
+        L.append("")
+        L.append("| 접수일 | 권리 | 금액 | 경매레이더 | 재계산 | 일치 | 비고 |")
+        L.append("|---|---|---:|---|---|:-:|---|")
+        for x in r["rights"]:
+            L.append(f"| {x.get('date')} | {x.get('right')} | {_won(x.get('amount'))} | {x.get('radar_mark') or '-'} | {x.get('our_mark')} | "
+                     f"{'✓' if x.get('agree') else '✗'} | {x.get('note') or ''} |")
+    if r.get("occupants"):
+        L.append("")
+        L.append("점유자별 명도 전망 (기간은 잔금일부터, rules/eviction.yaml 가정)")
+        L.append("")
+        L.append("| 점유자 | 유형 | 대항력(레이더/재계산) | 보증금 | 인도명령 | 협상 지렛대 | 난이도 | 기간(낙관·기본·비관) |")
+        L.append("|---|---|---|---:|---|---|---|---|")
+        for o in r["occupants"]:
+            L.append(f"| {o['name']} | {o['label']} | {o.get('opposable_radar') or '-'}/{o.get('opposable_ours') or '-'} | {_won(o.get('deposit'))} | "
+                     f"{o['inducement_order']} | {o['leverage']} | {o['difficulty']} | {'·'.join(str(m) for m in o['months'])}개월 |")
+            if o.get("note"):
+                L.append(f"|  | ↳ {o['note']} | | | | | | |")
+    ev = r.get("eviction") or {}
+    if ev:
+        L.append(f"- 명도 종합: 가장 어려운 점유자 {ev.get('hardest')} · 난이도 {ev.get('difficulty')} · "
+                 f"{ev.get('months_optimistic')}~{ev.get('months_pessimistic')}개월(기본 {ev.get('months_base')}) · 경매레이더 명도비 {_won(ev.get('radar_eviction_cost'))}")
+    sc = c.get("rights_scenarios") or []
+    if sc:
+        L.append("")
+        L.append("권리 시나리오별 입찰가 연결: 이 시나리오가 현실이 돼도 손실이 없으려면 얼마 이하로 써야 하나")
+        L.append("")
+        L.append("| 시나리오 | 인수액 | 보유(개월) | 손실없는 상한 | 최저가 대비 | 최저가 기준 필요현금 | 현금 |")
+        L.append("|---|---:|---:|---:|---:|---:|:-:|")
+        for x in sc:
+            gap = x.get("no_loss_vs_min_bid")
+            L.append(f"| {x['label']} | {_won(x['assumed_burden'])} | {x['holding_months']} | {_won(x.get('no_loss_ceiling'))} | "
+                     f"{'-' if gap is None else f'{gap:+,}'} | {_won(x.get('own_cash_at_min_bid'))} | {'✓' if x.get('cash_ok_at_min_bid') else '✗'} |")
+    for it in r.get("issues", []):
+        L.append(f"- [{it['severity']}] {it['code']}: {it['message']}")
+    L.append("")
+    return L
+
+
 def render(d: dict) -> str:
     m = d["meta"]
     c = d["ceiling"]
@@ -22,6 +69,7 @@ def render(d: dict) -> str:
     for r in d["reasons"]:
         L.append(f"- {r}")
     L.append("")
+    L += _rights_section(d.get("rights") or {}, c)
     L.append("## 입찰가")
     rng = m.get("estimate_range") or {}
     L.append(f"- 경매레이더 예상 범위: {rng.get('text', '없음')} ({rng.get('basis', '')}) — 예상이며 낙찰가를 보장하지 않습니다.")
@@ -37,6 +85,18 @@ def render(d: dict) -> str:
         L.append("- 내 입찰상한: 계산 불가")
         for r in c.get("reasons", []):
             L.append(f"  - {r}")
+    sens = c.get("sensitivity") or []
+    if sens:
+        cashes = sorted({r["cash"] for r in sens})
+        ltvs = sorted({r["ltv"] for r in sens})
+        L.append("")
+        L.append("민감도: 가용현금 × 대출비율(LTV)별 입찰상한 (— = 최저가에서도 불가)")
+        L.append("| 가용현금 \\ LTV | " + " | ".join(f"{x:.0%}" for x in ltvs) + " |")
+        L.append("|---|" + "---:|" * len(ltvs))
+        for cs in cashes:
+            row = {r["ltv"]: r["ceiling"] for r in sens if r["cash"] == cs}
+            L.append(f"| {cs:,} | " + " | ".join("—" if row.get(x) is None else f"{row[x]:,}" for x in ltvs) + " |")
+        L.append("")
     dep = c.get("deposit") or {}
     if dep:
         L.append(f"- 입찰보증금: {_won(dep.get('amount'))} ({dep.get('basis')})")

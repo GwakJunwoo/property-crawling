@@ -79,7 +79,7 @@ def _all_flags(b: CaseBundle) -> list[tuple[str, Evidence]]:
 
 
 def analyze(b: CaseBundle, profile: InvestorProfile | None = None, today: date | None = None,
-            rules: dict | None = None, mode: str = "full") -> DocumentRisk:
+            rules: dict | None = None, mode: str = "full", rights=None) -> DocumentRisk:
     """mode='full' 단건 정밀 분석, mode='screen' 검색 결과(risk_flags 만) 1차 거르기."""
     profile = profile or InvestorProfile()
     rules = rules or load_rules()
@@ -158,6 +158,38 @@ def analyze(b: CaseBundle, profile: InvestorProfile | None = None, today: date |
                 [b.ev("get_tenant_burden", "burden.verdict"), b.ev("get_tenant_burden", "burden.basis")]
                 + ([Evidence("get_court_records", "sale_spec_remarks", remark)] if remark else []))
 
+    # 대항력 없는 실제 점유자 → 인도명령·명도 대상
+    for i, t in enumerate(b.get("get_tenant_burden", "tenants", []) or []):
+        if t.get("opposable") == "없음":
+            hit("NON_OPPOSABLE_OCCUPANT",
+                f"{t.get('name')} 전입 {t.get('move_in_date')} ({t.get('occupancy_type')}, 경매레이더 판정상 대항력 없음)",
+                [Evidence("get_tenant_burden", f"tenants.{i}", t.get("move_in_date"))])
+
+    # ---- 복잡한 소유권: 등기 권리명 + 서류 텍스트 스캔
+    entries = [(si, ei, e) for si, sec in enumerate(b.get("get_registry_summary", "registry", []) or [])
+               for ei, e in enumerate(sec.get("entries", []) or [])]
+    corpus: list[tuple[str, Evidence]] = []
+    for i, r in enumerate(b.get("get_court_records", "sale_spec_remarks", []) or []):
+        corpus.append((r.get("text") or "", Evidence("get_court_records", f"sale_spec_remarks.{i}.text", r.get("text"))))
+    for i, it in enumerate(b.get("get_case", "appraisal_points.items", []) or []):
+        corpus.append((it.get("text") or "", Evidence("get_case", f"appraisal_points.items.{i}.text", it.get("text"))))
+    for k, v in (b.get("get_safety_check", "checks", {}) or {}).items():
+        corpus.append(((v or {}).get("result", "") + " " + ((v or {}).get("detail") or ""),
+                       Evidence("get_safety_check", f"checks.{k}", (v or {}).get("result"))))
+    for code, r in rules.items():
+        for kw_list, src in ((r.get("registry_keywords"), "registry"), (r.get("text_keywords"), "text")):
+            if not kw_list:
+                continue
+            if src == "registry":
+                m = [(si, ei, e) for si, ei, e in entries if any(k in (e.get("right") or "") for k in kw_list)]
+                if m:
+                    hit(code, "; ".join(f"{e.get('date')} {e.get('right')} [{e.get('mark') or '표시 없음'}]" for _, _, e in m),
+                        [Evidence("get_registry_summary", f"registry.{si}.entries.{ei}", e.get("right")) for si, ei, e in m])
+            else:
+                m = [(t, ev) for t, ev in corpus if any(k in t for k in kw_list) and "없음" not in t.split(kw_list[0])[-1][:4]]
+                if m and not any(h.code == code for h in hits):
+                    hit(code, " / ".join(t[:120] for t, _ in m), [ev for _, ev in m])
+
     # ---- 등기부
     for si, sec in enumerate(b.get("get_registry_summary", "registry", []) or []):
         for ei, e in enumerate(sec.get("entries", []) or []):
@@ -222,6 +254,9 @@ def analyze(b: CaseBundle, profile: InvestorProfile | None = None, today: date |
     missing = b.missing_tools()
     if missing:
         hit("MISSING_DATA", "미수집: " + ", ".join(missing))
+    empty = b.empty_tools()
+    if empty:
+        hit("SOURCE_HAS_NO_DATA", "경매레이더에 자료 없음: " + ", ".join(empty))
     if b.as_of and b.sale_date:
         lag = (b.sale_date - b.as_of.date()).days
         if (today - b.as_of.date()).days >= 2:
@@ -230,6 +265,27 @@ def analyze(b: CaseBundle, profile: InvestorProfile | None = None, today: date |
     ratio = case.get("min_price_ratio")
     if fc_n >= 5 or (ratio is not None and ratio < 0.3):
         hit("CHRONIC_FAILS", f"유찰 {fc_n}회, 최저가율 {ratio}", [b.ev("get_case", "case.fail_count")])
+
+    # ---- 권리분석 엔진 결과(중심축): 불일치·명도난이도·확약 실패 꼬리 위험
+    if rights is not None:
+        by_code: dict[str, list[dict]] = {}
+        for it in rights.issues:
+            by_code.setdefault(it["code"], []).append(it)
+        for code, its in by_code.items():
+            hit(code, " / ".join(i["message"] for i in its), severity=max(
+                (i.get("severity", rules[code]["severity"]) for i in its), key=lambda s: SEVERITY_ORDER[s]))
+        ev = rights.eviction
+        if ev and ev.get("difficulty") in ("상", "최상"):
+            hit("EVICTION_HARD",
+                f"가장 어려운 점유자: {ev['hardest']}(난이도 {ev['difficulty']}, 인도명령 {ev['inducement_order']}), "
+                f"명도 {ev['months_optimistic']}~{ev['months_pessimistic']}개월(기본 {ev['months_base']})",
+                severity="REVIEW" if ev["difficulty"] == "최상" else None)
+        uf = rights.burden_scenarios.get("undertaking_fails")
+        if uf:
+            extra = uf["amount"] - rights.burden_scenarios["base"]["amount"]
+            if extra > profile.cash_available:
+                hit("UNDERTAKING_TAIL_EXCEEDS_CASH",
+                    f"확약 실패 시 추가 인수 {extra:,}원 > 가용현금 {profile.cash_available:,}원")
 
     hits.sort(key=lambda f: -SEVERITY_ORDER[f.severity])
     return DocumentRisk(hits)

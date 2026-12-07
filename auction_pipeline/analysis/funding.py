@@ -11,7 +11,7 @@ get_investment_return(bid_amount=상한)으로 다시 불러 검증하도록 지
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from ..bundle import CaseBundle
 from ..profile import InvestorProfile
@@ -84,6 +84,8 @@ class BidCeiling:
     deposit: dict = field(default_factory=dict)
     reasons: list[str] = field(default_factory=list)
     verify: list[dict] = field(default_factory=list)
+    sensitivity: list[dict] = field(default_factory=list)
+    rights_scenarios: list[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         cm = self.cost_model
@@ -102,6 +104,8 @@ class BidCeiling:
             "deposit": self.deposit,
             "reasons": self.reasons,
             "verify": self.verify,
+            "sensitivity": self.sensitivity,
+            "rights_scenarios": self.rights_scenarios,
             "disclaimer": "입찰상한은 본인 조건으로 역산한 최대 입찰가이며 예상낙찰가가 아닙니다. 낙찰·수익을 보장하지 않습니다.",
         }
 
@@ -113,7 +117,9 @@ def _cost_item(b: CaseBundle, name: str) -> int:
     return 0
 
 
-def build_cost_model(b: CaseBundle, p: InvestorProfile, v: Valuation) -> CostModel:
+def build_cost_model(b: CaseBundle, p: InvestorProfile, v: Valuation, rights=None,
+                     scenario: str = "base", eviction_case: str = "months_base") -> CostModel:
+    """rights 가 있으면 인수금액은 권리분석 시나리오에서, 보유기간은 프로필 보유기간 + 명도기간으로 잡는다."""
     sources: dict = {}
     bid_used = b.get("get_investment_return", "bid_used.value")
     tax = _cost_item(b, "취득세")
@@ -128,6 +134,14 @@ def build_cost_model(b: CaseBundle, p: InvestorProfile, v: Valuation) -> CostMod
         sources["acq_tax_rate"] = "기본 보수 가정 4.6% — 검증 필요"
     burden = max(b.get("get_tenant_burden", "assumed_amount.at_min_bid_price") or 0,
                  b.get("get_tenant_burden", "assumed_amount.at_appraisal_price") or 0)
+    holding = p.holding_months
+    if rights is not None:
+        sc = rights.burden_scenarios.get(scenario) or rights.burden_scenarios["base"]
+        burden = sc["amount"]
+        sources["assumed_burden"] = f"권리분석 시나리오 '{scenario}': {sc['basis']}"
+        em = int(rights.eviction.get(eviction_case) or 0)
+        holding = p.holding_months + em
+        sources["holding_months"] = f"프로필 {p.holding_months}개월 + 명도 {em}개월({eviction_case}, {rights.eviction.get('hardest')})"
     base_value = v.fair_value or 0
     if v.confidence == "낮음" and v.low:
         base_value = v.low
@@ -145,7 +159,7 @@ def build_cost_model(b: CaseBundle, p: InvestorProfile, v: Valuation) -> CostMod
         loan_ltv=p.loan_ltv,
         loan_cap=p.loan_cap,
         loan_rate=p.loan_rate,
-        holding_months=p.holding_months,
+        holding_months=holding,
         exit_value=exit_value,
         exit_cost=int(exit_value * p.exit_cost_rate),
         gain_tax_rate=float(p.extras.get("gain_tax_rate", 0.0)),
@@ -173,14 +187,58 @@ def _max_bid(lo: int, hi: int, ok) -> int | None:
     return hi if ok(hi) else lo
 
 
+SCENARIOS = (("base", "months_base", "기본: 경매레이더 인수액 · 기본 명도기간"),
+             ("base", "months_pessimistic", "명도 지연: 기본 인수액 · 비관 명도기간"),
+             ("undertaking_fails", "months_pessimistic", "확약 실패: 미배당 보증금 인수 · 비관 명도기간"),
+             ("tail", "months_pessimistic", "꼬리: 대항력 보증금 전액+선순위 권리 인수 · 비관 명도기간"))
+
+
+def rights_scenarios(b: CaseBundle, p: InvestorProfile, v: Valuation, rights) -> list[dict]:
+    """권리분석 시나리오별 '손실 없는(세후 차익 ≥ 0) 최대 입찰가'와 최저가 기준 필요현금.
+
+    입찰가를 권리 리스크와 직접 연결하는 표: 확약이 깨지거나 명도가 늦어져도 손실이 없으려면
+    얼마 이하로 써야 하는지 보여준다(요구수익률 0, 현금 제약은 따로 표시)."""
+    min_bid = b.case.get("min_bid_price") or 0
+    out = []
+    for sc, em, label in SCENARIOS:
+        if not rights.burden_scenarios.get(sc):
+            continue
+        cm = build_cost_model(b, p, v, rights, sc, em)
+        upper = max(cm.exit_value * 2, min_bid * 2, STEP * 2)
+        nl = _max_bid(STEP, upper, lambda x: cm.profit(x) >= 0)
+        out.append({"scenario": sc, "eviction": em, "label": label,
+                    "assumed_burden": cm.assumed_burden, "holding_months": cm.holding_months,
+                    "no_loss_ceiling": nl,
+                    "no_loss_vs_min_bid": None if nl is None else nl - min_bid,
+                    "own_cash_at_min_bid": cm.own_cash(min_bid) if min_bid else None,
+                    "cash_ok_at_min_bid": (cm.own_cash(min_bid) <= p.cash_available) if min_bid else None})
+    return out
+
+
 def solve(b: CaseBundle, p: InvestorProfile, v: Valuation, dr: DocumentRisk,
-          extra_premium: float = 0.0) -> BidCeiling:
+          extra_premium: float = 0.0, with_sensitivity: bool = True, rights=None) -> BidCeiling:
+    bc = _solve(b, p, v, dr, extra_premium, rights)
+    if rights is not None and v.fair_value:
+        bc.rights_scenarios = rights_scenarios(b, p, v, rights)
+    if with_sensitivity:
+        grid = []
+        for cash in sorted({p.cash_available, 20_000_000, 30_000_000, 50_000_000}):
+            for ltv in (0.4, 0.5, 0.6, 0.7, 0.8):
+                r = _solve(b, replace(p, cash_available=cash, loan_ltv=ltv), v, dr, extra_premium, rights)
+                grid.append({"cash": cash, "ltv": ltv, "ceiling": r.ceiling, "binding": r.binding,
+                             "own_cash_at_min_bid": r.cost_model.own_cash(b.case.get("min_bid_price") or 0) if r.cost_model else None})
+        bc.sensitivity = grid
+    return bc
+
+
+def _solve(b: CaseBundle, p: InvestorProfile, v: Valuation, dr: DocumentRisk,
+           extra_premium: float = 0.0, rights=None) -> BidCeiling:
     """extra_premium: 리스크 관리자 agent 가 근거와 함께 요구한 추가 수익률(0~0.10)."""
     min_bid = b.case.get("min_bid_price")
     if not min_bid or not v.fair_value:
         return BidCeiling(False, None, None, None, p.target_return, 0.0, None,
                           reasons=["최저가 또는 적정가치가 없어 상한을 계산할 수 없습니다."])
-    cm = build_cost_model(b, p, v)
+    cm = build_cost_model(b, p, v, rights)
     prem = min(risk_premium(dr) + max(0.0, min(extra_premium, 0.10)), RISK_PREMIUM_CAP + 0.10)
     req = p.target_return + prem
 

@@ -1,0 +1,68 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:55",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002402026013050144211?from=ai_mcp",
+ "_note": "경매레이더 커넥터 응답에서 분석에 쓰는 필드만 옮김(2026-12-07 수집)",
+ "state": "ready",
+ "case": {
+  "case_no": "2026타경501442",
+  "court": "인천지방법원",
+  "item_no": 1,
+  "address": "인천광역시 서구 청라동 162-22 청라에일린의뜰 3층318호",
+  "property_type": "오피스텔",
+  "appraisal_price": 81000000,
+  "min_bid_price": 39690000,
+  "sale_date": "2026-12-10",
+  "status": "진행 중"
+ },
+ "bid_used": {
+  "value": 39690000,
+  "source": "지금 최저가"
+ },
+ "market_value": 81000000,
+ "costs": [
+  {
+   "item": "취득세",
+   "won": 1825740,
+   "note": "비주택 매매(4%) 기준"
+  },
+  {
+   "item": "명도비",
+   "won": 1170360
+  },
+  {
+   "item": "미납관리비",
+   "won": 487650
+  },
+  {
+   "item": "인수보증금",
+   "won": 0
+  },
+  {
+   "item": "기타",
+   "won": 0
+  }
+ ],
+ "cost_total": 3483750,
+ "total_investment": 43173750,
+ "expected_profit": 37826250,
+ "yield_pct": 87.6,
+ "break_even_bid": 75852762,
+ "confidence": "low",
+ "funding": {
+  "bid_deposit": 3969000,
+  "loan_amount": 23814000,
+  "needed_after_winning": 11907000,
+  "own_money_needed": 19359750
+ },
+ "rental_scenario": {
+  "loan_ratio_pct": 60,
+  "loan_rate_pct": 4.5,
+  "rent_deposit": 8100000,
+  "monthly_rent": 334125
+ },
+ "market_note": "시세 데이터가 어려워 감정가(법원 감정평가액)를 시장가치 기준으로 사용했습니다"
+}

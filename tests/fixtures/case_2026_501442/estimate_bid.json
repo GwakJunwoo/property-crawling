@@ -1,0 +1,34 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:55",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002402026013050144211?from=ai_mcp",
+ "_note": "경매레이더 커넥터 응답에서 분석에 쓰는 필드만 옮김(2026-12-07 수집)",
+ "case_no": "2026타경501442",
+ "court": "인천지방법원",
+ "item_no": 1,
+ "sale_date": "2026-12-10",
+ "status": "진행 중",
+ "appraisal_price": 81000000,
+ "min_bid_price": 39690000,
+ "fail_count": 2,
+ "this_round_sale_probability": {
+  "probability_pct": 63.8,
+  "sample": 309
+ },
+ "expected_range": {
+  "low": 43376000,
+  "high": 53096000,
+  "low_ratio": 0.536,
+  "high_ratio": 0.656,
+  "text": "43,376,000원 ~ 53,096,000원 (감정가의 54~66%)",
+  "basis": "유사 물건 낙찰 사례 33건 기준 경매레이더 예상 범위"
+ },
+ "expected_bidders": {
+  "low": 2,
+  "high": 7,
+  "text": "예상 입찰자 2~7명"
+ }
+}

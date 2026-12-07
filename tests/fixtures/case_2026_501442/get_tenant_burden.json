@@ -1,0 +1,86 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:55",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002402026013050144211?from=ai_mcp",
+ "_note": "경매레이더 커넥터 응답에서 분석에 쓰는 필드만 옮김(2026-12-07 수집)",
+ "state": "judged",
+ "case": {
+  "case_no": "2026타경501442",
+  "court": "인천지방법원",
+  "item_no": 1,
+  "address": "인천광역시 서구 청라동 162-22 청라에일린의뜰 3층318호",
+  "property_type": "오피스텔",
+  "appraisal_price": 81000000,
+  "min_bid_price": 39690000,
+  "sale_date": "2026-12-10",
+  "status": "진행 중"
+ },
+ "burden": {
+  "verdict": "말소",
+  "meaning": "부담 해소 — 대항력 있는 임차인이 있으나 확약서·포기·말소 동의 등으로 낙찰자 부담이 없어지는 것으로 판정",
+  "basis": "매각물건명세서의 부담 해소 기재(확약·포기·말소 동의 등)",
+  "extinguish_base_date": "2022-08-26",
+  "has_tenant_without_fixed_date": false
+ },
+ "assumed_amount": {
+  "at_min_bid_price": 0,
+  "at_appraisal_price": 0,
+  "largest_deposit": 107000000,
+  "opposable_tenant": true,
+  "undeterminable": false,
+  "dividend_claimed": true,
+  "burden_resolved": true,
+  "senior_jeonse_assumed": null
+ },
+ "opposability_grounds": {
+  "grounds": [
+   "전입일이 말소기준일보다 빠른 임차인이 있습니다",
+   "매각물건명세서에 인수·주의에 해당하는 기재가 있습니다",
+   "명세서에 \"배당에서 전액 변제되지 않으면 잔액을 매수인이 인수\" 취지의 문구가 있습니다",
+   "확약서·대항력 포기 등 부담을 없애는 문구가 있습니다(인수 여부 판정에서 해소로 반영)"
+  ]
+ },
+ "tenants": [
+  {
+   "name": "성O경",
+   "occupies": "전부",
+   "deposit": 107000000,
+   "move_in_date": "2021-06-30",
+   "fixed_date": "2021-06-11",
+   "dividend_claim_date": "2026-02-13",
+   "opposable": "있음",
+   "occupancy_type": "주거 임차권자",
+   "registered_right": {
+    "kind": "임차권설정",
+    "amount": 107000000,
+    "after_sale": "말소"
+   }
+  },
+  {
+   "name": "김O진",
+   "move_in_date": "2025-12-26",
+   "sources": "현황조사",
+   "opposable": "없음",
+   "occupancy_type": "주거 임차인"
+  }
+ ],
+ "expected_distribution": {
+  "tenants": [
+   {
+    "name": "성O경",
+    "deposit": 107000000,
+    "opposable": true,
+    "expected_dividend": 45873368,
+    "not_covered_by_dividend": 61126632,
+    "assumed_by_buyer": 0,
+    "waived_by_undertaking": 61126632
+   }
+  ],
+  "total_assumed_by_buyer": 0
+ },
+ "tenant_count": 2,
+ "opposable_count": 1
+}

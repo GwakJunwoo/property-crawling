@@ -1,0 +1,78 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:55",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002402026013050144211?from=ai_mcp",
+ "_note": "경매레이더 커넥터 응답에서 분석에 쓰는 필드만 옮김(2026-12-07 수집)",
+ "case": {
+  "case_no": "2026타경501442",
+  "court": "인천지방법원",
+  "item_no": 1,
+  "address": "인천광역시 서구 청라동 162-22 청라에일린의뜰 3층318호",
+  "property_type": "오피스텔",
+  "appraisal_price": 81000000,
+  "min_bid_price": 39690000,
+  "sale_date": "2026-12-10",
+  "status": "진행 중"
+ },
+ "similar_sold": [
+  {
+   "sold_date": "2026.11.16",
+   "appraisal_price": 112000000,
+   "sold_price": 67300000,
+   "sold_to_appraisal_pct": 60.1,
+   "fail_count_before_sale": 3
+  },
+  {
+   "sold_date": "2026.11.09",
+   "appraisal_price": 108000000,
+   "sold_price": 65780000,
+   "sold_to_appraisal_pct": 60.9,
+   "fail_count_before_sale": 3
+  },
+  {
+   "sold_date": "2026.11.09",
+   "appraisal_price": 74000000,
+   "sold_price": 46750000,
+   "sold_to_appraisal_pct": 63.2,
+   "fail_count_before_sale": 3
+  },
+  {
+   "sold_date": "2026.10.02",
+   "appraisal_price": 108000000,
+   "sold_price": 67672000,
+   "sold_to_appraisal_pct": 62.7,
+   "fail_count_before_sale": 3
+  },
+  {
+   "sold_date": "2026.09.09",
+   "appraisal_price": 104000000,
+   "sold_price": 63299999,
+   "sold_to_appraisal_pct": 60.9,
+   "fail_count_before_sale": 3
+  },
+  {
+   "sold_date": "2026.09.07",
+   "appraisal_price": 109000000,
+   "sold_price": 74150000,
+   "sold_to_appraisal_pct": 68.0,
+   "fail_count_before_sale": 3
+  },
+  {
+   "sold_date": "2026.09.07",
+   "appraisal_price": 108000000,
+   "sold_price": 70200100,
+   "sold_to_appraisal_pct": 65.0,
+   "fail_count_before_sale": 3
+  },
+  {
+   "sold_date": "2026.09.07",
+   "appraisal_price": 105000000,
+   "sold_price": 70870000,
+   "sold_to_appraisal_pct": 67.5,
+   "fail_count_before_sale": 3
+  }
+ ]
+}
