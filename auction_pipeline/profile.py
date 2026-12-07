@@ -14,7 +14,8 @@ import yaml
 @dataclass
 class InvestorProfile:
     # 자금
-    cash_available: int = 50_000_000          # 입찰·잔금·비용에 쓸 수 있는 현금(원)
+    cash_available: int = 50_000_000          # 입찰·잔금·비용에 쓸 수 있는 현금(원). 1차 필터(기본) 기준
+    cash_stretch: int | None = None           # 고려대상 최대 필요현금(원). 기본~이 값 사이는 패스 대신 '현금 추가 필요' 플래그
     loan_ltv: float = 0.40                    # 경락잔금대출 가정 LTV(낙찰가 기준). 규제지역 여부로 달라짐
     loan_cap: int | None = None               # 대출 절대 한도(원). None=제한 없음
     loan_rate: float = 0.05                   # 연 이자율 가정

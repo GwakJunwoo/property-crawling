@@ -223,3 +223,26 @@ def test_web_build(tmp_path):
     assert '"provider": "leaflet"' in (tmp_path / "site" / "config.js").read_text()
     web.build(tmp_path / "runs", tmp_path / "site2", "KEY")
     assert '"provider": "naver"' in (tmp_path / "site2" / "config.js").read_text()
+
+
+def test_cash_stretch_tier_flags_instead_of_pass():
+    """기본 현금(2천)으로 안 되지만 고려대상(4천) 안이면 패스 대신 '현금 추가 필요' 조건부."""
+    from pathlib import Path
+    b = CaseBundle.load(Path(__file__).parent / "fixtures" / "case_2026_501442")
+    base = InvestorProfile(cash_available=20_000_000, loan_ltv=0.6, holding_months=6, target_return=0.0,
+                           strategy="단기매도")
+    d1 = decide(b, base, {}, TODAY)
+    assert d1.verdict == "패스" and d1.ceiling["cash_tier"] == "초과"
+    from dataclasses import replace
+    d2 = decide(b, replace(base, cash_stretch=40_000_000), {}, TODAY)
+    assert d2.ceiling["cash_tier"] == "확장" and d2.verdict == "조건부"
+    assert any(r.startswith("[현금 추가 필요]") for r in d2.reasons)
+
+
+def test_undertaking_party_regex_with_registry_phrase():
+    import re
+    from auction_pipeline.analysis import document_risk
+    src = __import__("inspect").getsource(document_risk)
+    pat = re.search(r're\.search\(r"(.+?)", rem\)', src).group(1)
+    m = re.search(pat, "서울보증보험 주식회사의 임차권등기 말소동의 확약서가 제출됨")
+    assert m.group(1) == "서울보증보험 주식회사"

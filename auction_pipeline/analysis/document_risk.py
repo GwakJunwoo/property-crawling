@@ -305,7 +305,7 @@ def analyze(b: CaseBundle, profile: InvestorProfile | None = None, today: date |
     # ---- 확약서 제출자 vs 등기 임차권 명의자(리스크 관리자 agent 제안 규칙)
     if b.get("get_tenant_burden", "assumed_amount.burden_resolved"):
         rem = " ".join(str(r.get("text", "")) for r in b.get("get_court_records", "sale_spec_remarks", []) or [])
-        m = re.search(r"([^\s(,]+)의\s*(?:말소\s*동의\s*|대항력\s*포기\s*|배당\s*포기\s*)?확약", rem)
+        m = re.search(r"([^\s(,]+(?:\s*주식회사)?)의\s*(?:임차권\s*등기\s*)?(?:말소\s*동의\s*|대항력\s*포기\s*|배당\s*포기\s*)?확약", rem)
         norm = lambda x: re.sub(r"(주식회사|\(주\)|㈜|\s)", "", x or "")
         holders = [e.get("holder") for s_ in b.get("get_registry_summary", "registry", []) or [] for e in s_.get("entries", []) or []
                    if "임차권" in (e.get("right") or "") and e.get("holder")]

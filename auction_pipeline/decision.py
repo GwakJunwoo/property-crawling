@@ -130,7 +130,32 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
     extra = float((opinions.get("risk_manager") or {}).get("extra_premium") or 0.0)
     bc = funding.solve(b, p, v, dr, extra_premium=extra, rights=ra)
 
+    # 2단계 현금 기준: 기본(cash_available)에서 현금만 부족하고 확장(cash_stretch) 안이면 확장 기준으로 상한을 낸다
+    cash_tier, cash_note = "기본", None
+    min_bid = b.case.get("min_bid_price") or 0
+    if not bc.feasible and p.cash_stretch and p.cash_stretch > p.cash_available:
+        bc2 = funding.solve(b, replace(p, cash_available=p.cash_stretch), v, dr, extra_premium=extra, rights=ra)
+        if bc2.feasible:
+            need = bc2.cost_model.own_cash(min_bid) if bc2.cost_model else None
+            cash_tier = "확장"
+            cash_note = (f"예상보다 현금이 더 필요함: 최저가 기준 필요현금 {need:,}원 > 기본 {p.cash_available:,}원 "
+                         f"(고려대상 한도 {p.cash_stretch:,}원 안). 상한은 {p.cash_stretch:,}원 기준")
+            bc = bc2
+        else:
+            cash_tier = "초과"
+    elif not bc.feasible:
+        cash_tier = "초과"
+    stretch_ref = None
+    if bc.feasible and cash_tier == "기본" and bc.binding == "가용현금" and p.cash_stretch and p.cash_stretch > p.cash_available:
+        bs = funding.solve(b, replace(p, cash_available=p.cash_stretch), v, dr, extra_premium=extra, rights=ra,
+                           with_sensitivity=False)
+        if bs.feasible:
+            stretch_ref = {"cash": p.cash_stretch, "ceiling": bs.ceiling, "binding": bs.binding}
+
     ceiling = bc.to_dict()
+    ceiling["cash_tier"] = cash_tier
+    ceiling["cash_note"] = cash_note
+    ceiling["stretch_ceiling"] = stretch_ref  # 기본 현금으로 상한이 묶일 때, 고려대상 현금 기준 참고 상한
     ceiling["tax_path"] = _tax_path(b, p, v, dr, extra, ra, bc)
 
     reasons: list[str] = []
@@ -152,10 +177,14 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
     elif reviews:
         verdict = "조건부"
         reasons += [f"[REVIEW] {f.title}: {f.detail}" for f in reviews]
+    elif cash_tier == "확장":
+        verdict = "조건부"
     else:
         verdict = "입찰"
         reasons.append(f"모든 gate 통과. 입찰상한 {bc.ceiling:,}원({bc.binding} 제약)")
 
+    if cash_note:
+        reasons.append(f"[현금 추가 필요] {cash_note}")
     if p.strategy == "단기매도" and verdict == "입찰" and "gain_tax_rate" not in p.extras:
         verdict = "조건부"
         reasons.append("단기매도 전략인데 양도세가 반영되지 않았습니다(세무사 agent 검증 필요)")
