@@ -97,12 +97,20 @@ def render(d: dict) -> str:
             row = {r["ltv"]: r["ceiling"] for r in sens if r["cash"] == cs}
             L.append(f"| {cs:,} | " + " | ".join("—" if row.get(x) is None else f"{row[x]:,}" for x in ltvs) + " |")
         L.append("")
+    tp = c.get("tax_path") or {}
+    if tp:
+        L.append(f"- 유형별 세금 경로({tp.get('class')}, 세법상 주택 {tp.get('housing_for_tax')}): 취득 {(tp.get('path') or {}).get('acq')} / 양도 {(tp.get('path') or {}).get('gain')}")
+        if tp.get("reference_gain_tax_rate") is not None:
+            pc = tp.get("provisional_ceiling")
+            L.append(f"  - 보유 {tp.get('holding_months')}개월({tp.get('bracket')}) 참고 양도세율 {tp['reference_gain_tax_rate']:.0%} 적용 시 상한: "
+                     f"{_won(pc) if pc else '계산 불가'} — {tp.get('note')}")
     dep = c.get("deposit") or {}
     if dep:
         L.append(f"- 입찰보증금: {_won(dep.get('amount'))} ({dep.get('basis')})")
     L.append(f"- {c.get('disclaimer', '')}")
     L.append("")
-    L.append("## 적정가치(매물 가치)")
+    pt = (v.get("ptype") or {})
+    L.append(f"## 적정가치(매물 가치) — 유형: {pt.get('class')} ({pt.get('raw')})")
     L.append(f"- 중앙값 {_won(v.get('fair_value'))} · 밴드 {_won(v.get('low'))} ~ {_won(v.get('high'))} · 신뢰도 {v.get('confidence')} · 편차 {v.get('dispersion')}")
     L.append("")
     L.append("| 앵커 | 금액 | 가중치 | 경과(월) | 비고 |")
@@ -111,6 +119,11 @@ def render(d: dict) -> str:
         L.append(f"| {an['name']} | {an['value']:,} | {an['weight']} | {an['age_months']} | {an['note']} |")
     for f in v.get("flags", []):
         L.append(f"- [{f['severity']}] {f['message']}")
+    rent = v.get("rent") or {}
+    if rent.get("jeonse_n") or rent.get("wolse_n"):
+        L.append(f"- 임대 실거래(자체 수집): 전세 {rent.get('jeonse_n')}건 중앙 {_won(rent.get('jeonse_median'))}"
+                 f"{' · 전세가율 ' + format(rent['jeonse_ratio'], '.0%') if rent.get('jeonse_ratio') else ''}, "
+                 f"월세 {rent.get('wolse_n')}건 중앙 {_won(rent.get('wolse_deposit_median'))}/{_won(rent.get('wolse_rent_median'))}")
     liq = v.get("liquidity") or {}
     if liq.get("similar_sold_n"):
         L.append(f"- 유동성 신호: 유사 낙찰 {liq['similar_sold_n']}건, 감정가 대비 중앙 {liq['similar_sold_ratio_median_pct']}%, 보통 {liq['similar_fail_count_median']}회 유찰 후 매각 (가치 앵커로 쓰지 않음)")

@@ -20,6 +20,7 @@ import yaml
 
 from ..bundle import CaseBundle, Evidence
 from ..profile import InvestorProfile
+from ..ptype import classify
 
 RULES = Path(__file__).resolve().parent.parent / "rules" / "failure_cases.yaml"
 SEVERITY_ORDER = {"KILL": 3, "REVIEW": 2, "WARN": 1, "INFO": 0}
@@ -265,6 +266,31 @@ def analyze(b: CaseBundle, profile: InvestorProfile | None = None, today: date |
     ratio = case.get("min_price_ratio")
     if fc_n >= 5 or (ratio is not None and ratio < 0.3):
         hit("CHRONIC_FAILS", f"유찰 {fc_n}회, 최저가율 {ratio}", [b.ev("get_case", "case.fail_count")])
+
+    # ---- 유형별 위험(rules/property_types.yaml risks)
+    pt = classify(case.get("property_type"))
+    enabled = set(pt.cfg.get("risks", []))
+    tenants = b.get("get_tenant_burden", "tenants", []) or []
+    occ_txt = (b.get("get_safety_check", "checks.occupancy.result") or "") + " ".join(
+        str(x.get("relation", "")) for x in b.get("get_court_records", "status_survey.occupancy", []) or [])
+    if "OFFICETEL_HOUSING_USE" in enabled and (tenants or "임차인" in occ_txt or "주거" in occ_txt):
+        hit("OFFICETEL_HOUSING_USE", f"임차인 {len(tenants)}명 전입/점유 — 주거용 사용 가능성", [b.ev("get_tenant_burden", "tenants")])
+    if "HOUSING_COUNT" in enabled:
+        hit("HOUSING_COUNT", f"보유 주택 {profile.houses_owned} → 낙찰 시 {profile.houses_owned + 1}")
+    if "COMMERCIAL_LEASE" in enabled and (tenants or "임차인" in occ_txt):
+        hit("COMMERCIAL_LEASE", f"상가 임차인 {len(tenants)}명 / 점유: {occ_txt.strip() or '미상'}")
+    if "VACANCY_RISK" in enabled and not (b.get("molit_trades", "rent_summary.wolse_n") or 0):
+        hit("VACANCY_RISK", "주변 임대 실거래 자료 없음")
+    if "LAND_USE_LIMIT" in enabled:
+        zones = " ".join(str(x) for x in (b.get("get_land_use_plan", "parcels", []) or []))
+        if not b.has("get_land_use_plan") or any(k in zones for k in ("개발제한", "보전", "농림", "자연환경")):
+            hit("LAND_USE_LIMIT", "토지이용계획 " + ("미수집" if not b.has("get_land_use_plan") else "제한 지역·지구 포함"))
+    if "FARMLAND_CERT_CHECK" in enabled and pt.raw in ("전", "답", "과수원") and not any(f.code == "FARMLAND_CERT" for f in hits):
+        hit("FARMLAND_CERT_CHECK", f"지목 {pt.raw}")
+    if "ROAD_ACCESS_CHECK" in enabled and not b.get("get_land_info", "road_side"):
+        hit("ROAD_ACCESS_CHECK", "도로접면 정보 " + ("없음" if b.has("get_land_info") else "미수집(get_land_info)"))
+    if "MULTI_TENANT_HOUSE" in enabled and len(tenants) >= 3:
+        hit("MULTI_TENANT_HOUSE", f"임차인 {len(tenants)}명")
 
     # ---- 권리분석 엔진 결과(중심축): 불일치·명도난이도·확약 실패 꼬리 위험
     if rights is not None:

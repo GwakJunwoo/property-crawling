@@ -148,7 +148,10 @@ def build_cost_model(b: CaseBundle, p: InvestorProfile, v: Valuation, rights=Non
         sources["exit_value"] = "적정가치 신뢰도 낮음 → 가중 25% 분위값 사용"
     else:
         sources["exit_value"] = "적정가치 가중 중앙값"
-    exit_value = int(base_value * (1 - p.value_haircut))
+    type_hc = float((v.liquidity or {}).get("type_liquidity_haircut") or 0.0)
+    exit_value = int(base_value * (1 - p.value_haircut) * (1 - type_hc))
+    if type_hc:
+        sources["exit_value"] += f" × 유형 유동성 할인 {type_hc:.0%}({(v.ptype or {}).get('class')})"
     return CostModel(
         acq_tax_rate=rate,
         eviction=_cost_item(b, "명도비"),

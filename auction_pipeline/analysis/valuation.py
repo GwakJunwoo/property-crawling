@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from ..bundle import CaseBundle, Evidence
+from ..ptype import classify
 
 HALF_LIFE_MONTHS = 12.0
 json_dumps = lambda o: json.dumps(o, ensure_ascii=False)  # 거래 12개월 지나면 가중치 절반
@@ -52,9 +53,13 @@ class Valuation:
     anchors: list[Anchor] = field(default_factory=list)
     flags: list[dict] = field(default_factory=list)
     liquidity: dict = field(default_factory=dict)
+    ptype: dict = field(default_factory=dict)
+    rent: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {
+            "ptype": self.ptype,
+            "rent": self.rent,
             "fair_value": self.fair_value,
             "low": self.low,
             "high": self.high,
@@ -115,6 +120,38 @@ def analyze(b: CaseBundle, today: date | None = None, extra_anchors: list[dict] 
     recent_trade_n = 0
 
     area = b.case.get("area_m2")
+    pt = classify(b.case.get("property_type"))
+    vc = pt.valuation
+    tol = vc.get("area_tol", 0.05)
+
+    # 0) 자체 수집 국토부 실거래(raw/molit_trades.json): 유형별 비교 범위·단가 환산
+    molit_recent_same = 0
+    seen_molit: set[tuple] = set()
+    for i, t in enumerate(b.get("molit_trades", "trades", []) or []):
+        d = _parse_month(t.get("traded_month"))
+        if not d or not t.get("price") or t.get("canceled"):
+            continue
+        age = _months_between(d, today)
+        same_area = bool(area and t.get("area_m2") and abs(t["area_m2"] / area - 1) <= tol)
+        if vc.get("unit_price_mode") and area and t.get("unit_price") and not same_area:
+            val, how = int(t["unit_price"] * area), f"㎡당 {t['unit_price']:,}원 × {area}㎡"
+        elif same_area or not area:
+            val, how = int(t["price"]), ""
+        else:
+            continue
+        base_w = vc.get("same_complex_weight", 1.5) if t.get("match") == "same_complex" else vc.get("same_dong_weight", 0.5)
+        if base_w <= 0:
+            continue
+        if not same_area:
+            base_w *= 0.6
+        if same_area and age <= 12:
+            molit_recent_same += 1
+        seen_molit.add((t.get("traded_month"), t.get("floor"), int(t["price"])))
+        anchors.append(Anchor(f"국토부 {t.get('traded_month')} {t.get('name') or t.get('dong') or ''} {t.get('floor') or ''}{'층' if t.get('floor') else ''}"
+                              f"{' (단가 환산)' if how else ''}".strip(),
+                              val, base_w * _decay(age), age,
+                              Evidence("molit_trades", f"trades.{i}.price", t["price"]),
+                              ("같은 단지" if t.get("match") == "same_complex" else "같은 동") + (f" · {how}" if how else "")))
 
     # 1) 개별 실거래(comparable_trades): 같은 면적(±5%)이면 가중치를 높게, 시점 감쇠 적용
     same_area_recent = 0
@@ -124,6 +161,8 @@ def analyze(b: CaseBundle, today: date | None = None, extra_anchors: list[dict] 
             continue
         age = _months_between(d, today)
         same = bool(area and t.get("area_m2") and abs(t["area_m2"] / area - 1) <= 0.05)
+        if (t.get("traded_month"), t.get("floor"), int(t["price"])) in seen_molit:
+            continue  # 자체 수집 국토부 자료와 같은 거래 — 이중계산 방지
         if same and age <= 12:
             same_area_recent += 1
         anchors.append(Anchor(f"실거래 {t.get('traded_month')} {t.get('floor', '?')}층{'' if same else ' (면적 다름)'}",
@@ -156,7 +195,7 @@ def analyze(b: CaseBundle, today: date | None = None, extra_anchors: list[dict] 
         if avg:
             anchors.append(Anchor("실거래 평균(경매레이더)", int(avg), w, age,
                                   b.ev("get_market_value", "estimate.real_trade_average"), "; ".join(notes)))
-    recent_trade_n = max(recent_trade_n, same_area_recent)
+    recent_trade_n = max(recent_trade_n, same_area_recent, molit_recent_same + same_area_recent)
 
     # 3) 경매레이더 추정 시세
     est = b.get("get_market_value", "estimate.estimated_market_value")
@@ -178,6 +217,19 @@ def analyze(b: CaseBundle, today: date | None = None, extra_anchors: list[dict] 
                               b.ev("get_market_value", "estimate.asking_price_middle"),
                               f"호가 중앙 {ask:,} − 경매레이더 실측 호가–실거래 격차 {gap:.0%}"))
         if not recent_trade_n:
+            flags.append({"code": "ASKING_ONLY", "severity": "WARN",
+                          "message": "실거래 없이 호가로만 가치를 추정했습니다. 현장 탐문으로 실제 거래 가능 가격을 확인하세요."})
+
+    # 3-2) 자체 수집 매물 호가(raw/asking_listings.json): 유형별 호가–실거래 격차만큼 낮춰 약하게
+    ss = b.get("asking_listings", "sale_summary", {}) or {}
+    if b.get("asking_listings", "ok") and ss.get("median"):
+        gap = vc.get("asking_gap", 0.10)
+        val = ss["median"] if ss.get("scope") == "same_building" or not (area and ss.get("unit_median")) else int(ss["unit_median"] * area)
+        anchors.append(Anchor(f"현재 호가 {ss['n']}건({'같은 건물' if ss.get('scope') == 'same_building' else '주변'})",
+                              int(val * (1 - gap)), 0.6 if ss.get("scope") == "same_building" else 0.3, 0.2,
+                              Evidence("asking_listings", "sale_summary.median", ss["median"]),
+                              f"호가 중앙 {val:,} − 유형별 격차 가정 {gap:.0%}"))
+        if not recent_trade_n and not ask:
             flags.append({"code": "ASKING_ONLY", "severity": "WARN",
                           "message": "실거래 없이 호가로만 가치를 추정했습니다. 현장 탐문으로 실제 거래 가능 가격을 확인하세요."})
 
@@ -214,7 +266,7 @@ def analyze(b: CaseBundle, today: date | None = None, extra_anchors: list[dict] 
     recent = [a for a in anchors if a.age_months <= 12]
     # 경매레이더 추정시세가 같은 실거래에서 나왔다면 독립 증거가 아니다(이중계산 방지):
     # '높음'은 최근 실거래 표본 5건 이상일 때만 준다.
-    if len(recent) >= 2 and dispersion is not None and dispersion <= 0.10 and recent_trade_n >= 5:
+    if len(recent) >= 2 and dispersion is not None and dispersion <= 0.10 and recent_trade_n >= vc.get("min_trades_high_conf", 5):
         conf = "높음"
     elif len(recent) >= 1 and dispersion is not None and dispersion <= 0.25:
         conf = "보통"
@@ -263,4 +315,17 @@ def analyze(b: CaseBundle, today: date | None = None, extra_anchors: list[dict] 
         flags.append({"code": "SEGMENT_CHRONIC_FAILS", "severity": "INFO",
                       "message": f"유사 물건이 보통 {statistics.median(fails)}회 유찰 뒤 매각됐습니다. 이 세그먼트는 감정가가 시장보다 높게 잡히는 경향이 있습니다."})
 
-    return Valuation(int(center), int(low), int(high), conf, dispersion, anchors, flags, liquidity)
+    # --- 임대 시세(자체 수집 전월세) → 전세가율
+    rent = dict(b.get("molit_trades", "rent_summary", {}) or {})
+    if rent.get("jeonse_median") and center:
+        rent["jeonse_ratio"] = round(rent["jeonse_median"] / center, 3)
+        if rent["jeonse_ratio"] >= 0.8:
+            flags.append({"code": "JEONSE_RATIO_HIGH", "severity": "WARN",
+                          "message": f"전세 중앙값이 적정가치의 {rent['jeonse_ratio']:.0%}입니다. 매매가와 전세가가 붙어 있어 하락 시 매도·임대 모두 어렵습니다."})
+    if pt.name == "빌라" and recent_trade_n < 3:
+        flags.append({"code": "VILLA_PRICE_OPACITY", "severity": "WARN",
+                      "message": f"빌라 최근 실거래 {recent_trade_n}건 — 시세가 불투명합니다. 같은 동 유사 면적 단가와 현장 시세로 보강하세요."})
+    hc = vc.get("liquidity_haircut", 0.0)
+    liquidity["type_liquidity_haircut"] = hc
+    return Valuation(int(center), int(low), int(high), conf, dispersion, anchors, flags, liquidity,
+                     pt.to_dict(), rent)

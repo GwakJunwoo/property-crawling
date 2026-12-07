@@ -92,6 +92,52 @@ def cmd_decide(a) -> int:
     return 0
 
 
+def cmd_crawl(a) -> int:
+    """자체 크롤러: 국토부 실거래(--molit), 카카오 입지·좌표(--kakao), 매물 호가(--asking, opt-in).
+    결과는 runs/<key>/raw/{molit_trades,self_location,asking_listings}.json 과 geo.json."""
+    from .ptype import classify
+    from .sources import kakao_local, molit, naver_land
+    root = Path(a.run)
+    b = CaseBundle.load(root)
+    raw = root / "raw" if (root / "raw").is_dir() else root
+    t = _today(a) or date.today()
+    pt = classify(b.case.get("property_type"))
+    done = []
+    if a.molit:
+        if not pt.cfg.get("molit"):
+            print(f"국토부 실거래: 유형 {pt.name} 은 서비스 없음")
+        else:
+            r = molit.collect(b.case, pt.cfg["molit"], molit.MolitClient.from_env(), t, a.months,
+                              tol=max(pt.valuation.get("area_tol", 0.1), 0.10))
+            _dump(r, raw / "molit_trades.json"); done.append(f"molit_trades {len(r.get('trades', []))}건")
+    geo = json.loads((root / "geo.json").read_text(encoding="utf-8")) if (root / "geo.json").exists() else None
+    if a.kakao:
+        r = kakao_local.collect(b.case.get("address") or "", kakao_local.KakaoLocal.from_env())
+        _dump(r, raw / "self_location.json")
+        if r.get("geo"):
+            geo = r["geo"]
+            _dump(geo, root / "geo.json")
+        done.append(f"self_location found={r.get('found')}")
+    if a.asking:
+        if not geo:
+            print("호가: 좌표(geo.json)가 없어 건너뜀 → --kakao 먼저")
+        else:
+            r = naver_land.collect(geo, pt.name, molit._guess_name(b.case.get("address") or ""), b.case.get("area_m2"),
+                                   naver_land.NaverLand.from_env(), tol=max(pt.valuation.get("area_tol", 0.1), 0.10))
+            _dump(r, raw / "asking_listings.json"); done.append(f"asking ok={r.get('ok')} n={(r.get('sale_summary') or {}).get('n')}")
+    print(" · ".join(done) or "아무것도 하지 않음(--molit/--kakao/--asking)")
+    return 0
+
+
+def cmd_audit(a) -> int:
+    from . import audit as audit_mod
+    root = Path(a.run)
+    gaps = audit_mod.audit(root)
+    _dump([g.to_dict() for g in gaps], root / "audit.json")
+    print(audit_mod.render(gaps))
+    return 0
+
+
 def cmd_screen(a) -> int:
     data = json.loads(Path(a.search).read_text(encoding="utf-8"))
     rows = screen(data, InvestorProfile.load(a.profile))
@@ -133,6 +179,19 @@ def main(argv: list[str] | None = None) -> int:
             s.add_argument("--record", action="store_true", help="트랙레코드 원장에 기록")
             s.add_argument("--ledger", default=str(DEFAULT_LEDGER))
         s.set_defaults(fn=fn)
+
+    s = sub.add_parser("crawl", help="자체 크롤러(국토부 실거래·카카오 입지·호가)")
+    s.add_argument("run")
+    s.add_argument("--molit", action="store_true")
+    s.add_argument("--kakao", action="store_true")
+    s.add_argument("--asking", action="store_true", help="네이버 호가(약관 확인 후 NAVER_LAND_OPT_IN=1)")
+    s.add_argument("--months", type=int, default=24)
+    s.add_argument("--today")
+    s.set_defaults(fn=cmd_crawl)
+
+    s = sub.add_parser("audit", help="사건별 데이터 커버리지·공백 지목")
+    s.add_argument("run")
+    s.set_defaults(fn=cmd_audit)
 
     s = sub.add_parser("screen")
     s.add_argument("search")

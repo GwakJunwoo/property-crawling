@@ -65,10 +65,21 @@ def _count_from(finding: str | None) -> int | None:
 
 def analyze(b: CaseBundle, strategy: str = "임대", rules: dict | None = None) -> LocationResult:
     rules = rules or load_rules()
-    if not b.has("get_location"):
-        return LocationResult(None, strategy, notes=["get_location 미수집: 입지 점수 계산 불가"])
+    radar_ok = b.has("get_location") and b.get("get_location", "found") is not False and bool(b.get("get_location", "location"))
+    self_ok = b.has("self_location") and b.get("self_location", "found") is not False and bool(b.get("self_location", "location"))
+    if not radar_ok and not self_ok:
+        return LocationResult(None, strategy, notes=["경매레이더 입지 판정 없음, 자체 입지(카카오) 미수집: 입지 점수 계산 불가 → crawl --kakao"])
+    src = "get_location" if radar_ok else "self_location"
+    src_notes = ["출처: 경매레이더 입지 판정"] if radar_ok else ["출처: 자체 입지(카카오 로컬) — 경매레이더 입지 판정이 없어 보조자료로 점수 산출"]
     weights: dict = rules["weights"].get(strategy) or rules["weights"]["임대"]
-    topics = {t.get("topic"): t for t in b.get("get_location", "location", []) or []}
+    topics = {t.get("topic"): t for t in b.get(src, "location", []) or []}
+    if radar_ok and self_ok:  # 교차검증: 같은 항목 최근접 거리 차이
+        st = {t.get("topic"): t for t in b.get("self_location", "location", []) or []}
+        for k in ("전철역", "학교", "버스정류장"):
+            a = ((topics.get(k) or {}).get("nearest") or [{}])[0].get("distance_m")
+            c = ((st.get(k) or {}).get("nearest") or [{}])[0].get("distance_m")
+            if a is not None and c is not None and abs(a - c) > 200:
+                src_notes.append(f"교차검증 차이: {k} 최근접 경매레이더 {a}m vs 카카오 {c}m")
 
     comps: list[dict] = []
 
@@ -105,7 +116,7 @@ def analyze(b: CaseBundle, strategy: str = "임대", rules: dict | None = None) 
     n = _count_from(t.get("finding"))
     add("amenity", "생활편의", _count_score(n, cfg["amenity_count_target"]), {"count_500m": n})
     # 공원
-    parks = b.get("get_location", "parks", []) or []
+    parks = b.get(src, "parks", []) or []
     pd = min((p.get("distance_m") for p in parks if p.get("distance_m") is not None), default=None)
     add("park", "공원", _dist_score(pd, **cfg["park_dist"]), {"nearest_park_m": pd})
 
@@ -117,7 +128,8 @@ def analyze(b: CaseBundle, strategy: str = "임대", rules: dict | None = None) 
     pen_cfg = rules["avoid_facilities"]
     kind_w = pen_cfg["kind_weights"].get(strategy) or pen_cfg["kind_weights"]["임대"]
     total_pen = 0.0
-    for fac in b.get("get_nearby_risks", "avoid_facilities.nearest", []) or []:
+    avoid_src = ("get_nearby_risks", "avoid_facilities") if b.has("get_nearby_risks") else ("self_location", "avoid_facilities")
+    for fac in b.get(avoid_src[0], f"{avoid_src[1]}.nearest", []) or []:
         kind = fac.get("kind", "")
         w = next((v for k, v in kind_w.items() if k in kind), kind_w.get("기타", 1.0))
         radius = next((v for k, v in pen_cfg["radius_m"].items() if k in kind), pen_cfg["radius_m"]["기타"])
@@ -145,10 +157,12 @@ def analyze(b: CaseBundle, strategy: str = "임대", rules: dict | None = None) 
         "redevelopment_zones": b.get("get_nearby_risks", "redevelopment_zones", []) or [],
         "district_unit_plan": [d.get("name") for d in b.get("get_nearby_risks", "district_unit_plan", []) or []],
     }
-    notes = []
-    cnt = b.get("get_nearby_risks", "avoid_facilities.count")
+    notes = list(src_notes)
+    cnt = b.get(avoid_src[0], f"{avoid_src[1]}.count")
     if cnt:
-        notes.append(f"반경 2km 기피시설 {cnt}곳 {b.get('get_nearby_risks', 'avoid_facilities.by_kind')}")
+        notes.append(f"반경 2km 기피시설 {cnt}곳 {b.get(avoid_src[0], f"{avoid_src[1]}.by_kind")}")
     if any("모텔" in p["kind"] or "여관" in p["kind"] for p in penalties):
         notes.append("숙박업소 밀집 지역: 가족 실거주 수요는 약하고 1인 임대 수요 위주일 수 있음")
-    return LocationResult(score, strategy, comps, penalties, regime, notes)
+    res = LocationResult(score, strategy, comps, penalties, regime, notes)
+    res.regime["source"] = src
+    return res

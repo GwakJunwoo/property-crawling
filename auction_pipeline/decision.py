@@ -24,6 +24,7 @@ from pathlib import Path
 
 from .analysis import document_risk, funding, location, rights as rights_mod, valuation
 from .bundle import CaseBundle
+from .ptype import classify
 from .profile import InvestorProfile
 
 AGENTS = ("lawyer", "broker", "risk_manager", "tax")
@@ -129,6 +130,9 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
     extra = float((opinions.get("risk_manager") or {}).get("extra_premium") or 0.0)
     bc = funding.solve(b, p, v, dr, extra_premium=extra, rights=ra)
 
+    ceiling = bc.to_dict()
+    ceiling["tax_path"] = _tax_path(b, p, v, dr, extra, ra, bc)
+
     reasons: list[str] = []
     kills = dr.by_severity("KILL")
     reviews = dr.by_severity("REVIEW")
@@ -171,7 +175,7 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
     return Decision(
         verdict=verdict,
         reasons=reasons,
-        ceiling=bc.to_dict(),
+        ceiling=ceiling,
         valuation=v.to_dict(),
         location=loc.to_dict(),
         document_risk=dr.to_dict(),
@@ -192,5 +196,30 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
             "sale_probability_pct": b.get("estimate_bid", "this_round_sale_probability.probability_pct"),
             "detail_url": b.get("get_case", "detail_url"),
             "profile": {k: v for k, v in p.__dict__.items() if k != "extras"},
+            "ptype": classify(b.case.get("property_type")).to_dict(),
         },
     )
+
+
+def _tax_path(b, p, v, dr, extra, ra, bc) -> dict:
+    """유형별 세금 경로와 '참고용(미검증) 세후 상한'.
+
+    양도세율은 세무사 agent 가 검증된 인용으로 줄 때만 공식 상한에 들어간다. 그 전까지는
+    유형·보유기간(프로필+명도 기본)으로 법정 단기세율 경로를 찾아 참고 상한을 따로 보여준다."""
+    pt = classify(b.case.get("property_type"))
+    hold = bc.cost_model.holding_months if bc.cost_model else p.holding_months
+    ref = pt.cfg.get("gain_tax_ref") or {}
+    housing = pt.cfg.get("housing")
+    if housing == "maybe":
+        housing = any(f.code == "OFFICETEL_HOUSING_USE" for f in dr.findings)
+    key = "lt1y" if hold < 12 else "lt2y" if hold < 24 else "ge2y"
+    rate = ref.get(key) if housing or pt.name not in ("오피스텔",) else ref.get(f"non_housing_{key}", ref.get(key))
+    out = {"class": pt.name, "housing_for_tax": housing, "path": pt.cfg.get("tax_path"), "holding_months": hold,
+           "bracket": key, "reference_gain_tax_rate": rate, "verified": "gain_tax_rate" in p.extras,
+           "note": "참고 세율은 법정 단기양도 세율 경로(지방소득세 포함 근사)이며 검증 전입니다. 공식 상한에는 반영하지 않습니다."}
+    if rate is not None and "gain_tax_rate" not in p.extras and bc.cost_model:
+        p2 = replace(p, extras={**p.extras, "gain_tax_rate": rate, "gain_tax_rate_basis": f"참고(미검증) {pt.name} {key}"})
+        r = funding.solve(b, p2, v, dr, extra_premium=extra, with_sensitivity=False, rights=ra)
+        out["provisional_ceiling"] = r.ceiling
+        out["provisional_feasible"] = r.feasible
+    return out
