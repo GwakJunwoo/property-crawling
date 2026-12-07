@@ -201,3 +201,25 @@ def test_real_case_cheongna_rights_and_cash(profile):
     assert len(names) >= 2
     sc = {x["scenario"]: x for x in d.ceiling["rights_scenarios"]}
     assert sc["undertaking_fails"]["assumed_burden"] == 61_126_632
+
+
+def test_web_build(tmp_path):
+    import shutil as sh
+    from conftest import FIX
+    from auction_pipeline.web import build as web
+    run = tmp_path / "runs" / "인천지방법원_2026타경501442_1"
+    sh.copytree(FIX / "case_2026_501442", run / "raw")
+    (run / "geo.json").write_text('{"lat": 37.53, "lng": 126.64}', encoding="utf-8")
+    (run / "images").mkdir()
+    (run / "images" / "외관.png").write_bytes(b"\x89PNG\r\n")
+    p = InvestorProfile(cash_available=20_000_000)
+    d = decide(CaseBundle.load(run), p, {}, TODAY).to_dict()
+    (run / "decision.json").write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    recs = web.build(tmp_path / "runs", tmp_path / "site", None)
+    assert len(recs) == 1 and recs[0]["geo"]["lat"] == 37.53
+    assert recs[0]["images"][0]["src"].endswith("외관.png") and (tmp_path / "site" / recs[0]["images"][0]["src"]).exists()
+    assert recs[0]["rights"]["rights"] and recs[0]["scenarios"]
+    assert (tmp_path / "site" / "vendor" / "leaflet" / "leaflet.js").exists()
+    assert '"provider": "leaflet"' in (tmp_path / "site" / "config.js").read_text()
+    web.build(tmp_path / "runs", tmp_path / "site2", "KEY")
+    assert '"provider": "naver"' in (tmp_path / "site2" / "config.js").read_text()

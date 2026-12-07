@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>경매 추천 매물 지도 — 권리분석 중심</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2430;--muted:#6b7480;--line:#e3e6ea;--go:#1f9d55;--cond:#d98a00;--pass:#d64545;--accent:#2f6fde;}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:var(--bg);font-size:14px}
+header{height:52px;display:flex;align-items:center;gap:16px;padding:0 16px;background:#141a24;color:#fff}
+header h1{font-size:16px;margin:0;font-weight:600}
+header .legend{display:flex;gap:12px;font-size:12px;opacity:.9}
+header .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+header .src{margin-left:auto;font-size:12px;opacity:.7}
+main{display:grid;grid-template-columns:300px 1fr 520px;height:calc(100vh - 52px)}
+#list{overflow:auto;border-right:1px solid var(--line);background:var(--card)}
+#list .item{padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+#list .item:hover,#list .item.sel{background:#eef3fd}
+#list .item .t{font-weight:600;font-size:13px}
+#list .item .a{color:var(--muted);font-size:12px;margin-top:2px}
+#list .item .n{font-size:12px;margin-top:4px}
+#map{height:100%}
+#panel{overflow:auto;border-left:1px solid var(--line);background:var(--card);padding:0 16px 40px}
+#panel .empty{color:var(--muted);padding:40px 8px;text-align:center}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600;color:#fff}
+.b-입찰{background:var(--go)}.b-조건부{background:var(--cond)}.b-패스{background:var(--pass)}
+.sev{display:inline-block;min-width:54px;text-align:center;padding:1px 6px;border-radius:4px;font-size:11px;font-weight:700;color:#fff;margin-right:6px}
+.s-KILL{background:#8b0000}.s-REVIEW{background:var(--pass)}.s-WARN{background:var(--cond)}.s-INFO{background:#8a94a3}
+h2{font-size:17px;margin:16px 0 4px}
+h3{font-size:14px;margin:20px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--ink)}
+h3.core{border-color:var(--accent);color:var(--accent)}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:4px 10px;font-size:13px}
+.kv div:nth-child(odd){color:var(--muted)}
+.big{font-size:22px;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:12px;margin:6px 0}
+th,td{border-bottom:1px solid var(--line);padding:4px 5px;text-align:left;vertical-align:top}
+th{background:#f1f3f6;font-weight:600}
+td.num,th.num{text-align:right;white-space:nowrap}
+.ok{color:var(--go);font-weight:700}.no{color:var(--pass);font-weight:700}
+.gallery{display:flex;gap:6px;overflow-x:auto;padding:4px 0}
+.gallery img{height:110px;border-radius:6px;border:1px solid var(--line);cursor:zoom-in}
+.noimg{color:var(--muted);font-size:12px;padding:8px;border:1px dashed var(--line);border-radius:6px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+.tabs button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:3px 10px;cursor:pointer;font-size:12px}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.op{font-size:13px;line-height:1.55}
+.op li{margin-bottom:4px}
+.cite{font-size:11px;color:var(--muted)}
+.cite .v{color:var(--go)}.cite .x{color:var(--pass)}
+.reason{font-size:12.5px;margin:3px 0;line-height:1.5}
+.note{font-size:12px;color:var(--muted);line-height:1.5}
+.hover{width:280px;font-size:12px;line-height:1.45}
+.hover img{width:100%;height:120px;object-fit:cover;border-radius:6px;margin-bottom:6px}
+.hover .hd{font-weight:700;font-size:13px;margin-bottom:2px}
+.hover .row{display:flex;justify-content:space-between;gap:8px}
+.hover .row span:first-child{color:var(--muted);white-space:nowrap}
+.hover .row span:last-child{text-align:right}
+.pin{width:18px;height:18px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+.leaflet-tooltip.hover-tip{white-space:normal;padding:8px;border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.18)}
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:9999;flex-direction:column}
+#lightbox img{max-width:92vw;max-height:84vh}
+#lightbox div{color:#fff;margin-top:8px}
+#geostatus{position:absolute;z-index:500;bottom:8px;left:8px;background:#fff;padding:4px 8px;border-radius:6px;font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.mapwrap{position:relative}
+svg text{font-family:inherit}
+</style>
+</head>
+<body>
+<header>
+  <h1>경매 추천 매물 지도</h1>
+  <div class="legend"><span><i class="dot" style="background:var(--go)"></i>입찰</span><span><i class="dot" style="background:var(--cond)"></i>조건부</span><span><i class="dot" style="background:var(--pass)"></i>패스</span></div>
+  <div class="src">출처: 경매레이더 · 국토부 실거래 · 자체 분석 — 예상낙찰가는 경매레이더 예상 범위 그대로, 입찰상한은 내 조건 역산값</div>
+</header>
+<main>
+  <div id="list"></div>
+  <div class="mapwrap"><div id="map"></div><div id="geostatus" hidden></div></div>
+  <div id="panel"><div class="empty">지도의 점이나 왼쪽 목록에서 물건을 고르세요.<br>점에 마우스를 올리면 요약이 뜹니다.</div></div>
+</main>
+<div id="lightbox" onclick="this.style.display='none'"><img id="lbimg" alt=""><div id="lbcap"></div></div>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script>
+const CASES = window.CASES || [];
+const CFG = window.MAP_CONFIG || {provider: "leaflet"};
+const COLOR = {"입찰": "#1f9d55", "조건부": "#d98a00", "패스": "#d64545"};
+const AGENT = {lawyer: "변호사", broker: "공인중개사", risk_manager: "리스크 관리자", tax: "세무사·회계사"};
+const won = x => x == null ? "-" : Number(x).toLocaleString("ko-KR") + "원";
+const man = x => x == null ? "-" : (x >= 1e8 ? (x / 1e8).toFixed(2).replace(/\.?0+$/, "") + "억" : Math.round(x / 1e4).toLocaleString("ko-KR") + "만");
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+
+// ---------------------------------------------------------------- 목록
+function renderList() {
+  document.getElementById("list").innerHTML = CASES.map((c, i) => `
+    <div class="item" data-i="${i}" onclick="select(${i}, true)">
+      <div class="t"><span class="badge b-${esc(c.verdict)}">${esc(c.verdict)}</span> ${esc(c.court)} ${esc(c.case_no)}</div>
+      <div class="a">${esc(c.address)}</div>
+      <div class="n">${esc(c.ptype || "")} · 매각 ${esc(c.sale_date)} · 최저 ${man(c.min_bid)} · <b>상한 ${c.feasible ? man(c.ceiling) : "불가"}</b></div>
+      <div class="n" style="color:#6b7480">예상 ${esc((c.range || {}).text || "-")}${c.geo ? "" : " · 좌표 찾는 중"}</div>
+    </div>`).join("") || '<div class="empty" style="padding:20px">runs/*/decision.json 이 없습니다.</div>';
+}
+
+// ---------------------------------------------------------------- 호버 카드
+function hoverHtml(c) {
+  const img = c.images && c.images[0] ? `<img src="${esc(c.images[0].src)}" alt="">` : "";
+  const r = c.rights || {}, ev = r.eviction || {};
+  const take = (r.rights || []).filter(x => x.our_mark === "인수후보").length;
+  const dis = (r.rights || []).filter(x => !x.agree).length;
+  return `<div class="hover">${img}
+    <div class="hd"><span class="badge b-${esc(c.verdict)}">${esc(c.verdict)}</span> ${esc(c.case_no)} · ${esc(c.ptype || "")}</div>
+    <div style="color:#6b7480;margin-bottom:4px">${esc(c.address)}</div>
+    <div class="row"><span>감정가 / 최저가</span><span>${man(c.appraisal)} / ${man(c.min_bid)}</span></div>
+    <div class="row"><span>예상 범위(경매레이더)</span><span>${esc((c.range || {}).text || "-")}</span></div>
+    <div class="row"><span><b>내 입찰상한</b></span><span><b>${c.feasible ? won(c.ceiling) : "계산 불가"}</b></span></div>
+    <div class="row"><span>적정가치</span><span>${man(c.fair_value)} (${esc(c.value_conf)})</span></div>
+    <div class="row"><span>권리</span><span>말소기준 ${esc((r.baseline_ours || {}).date || "-")} · 인수후보 ${take} · 불일치 ${dis}</span></div>
+    <div class="row"><span>명도</span><span>${esc(ev.difficulty || "-")} · ${ev.months_optimistic ?? "-"}~${ev.months_pessimistic ?? "-"}개월</span></div>
+    <div class="row"><span>입지 점수</span><span>${c.location.score ?? "-"}</span></div>
+    <div class="row"><span>매각기일</span><span>${esc(c.sale_date)} (매각확률 ${c.sale_prob ?? "-"}%)</span></div>
+  </div>`;
+}
+
+// ---------------------------------------------------------------- 가격 사다리(SVG)
+function ladder(c) {
+  const pts = [];
+  const add = (v, label, color, row) => { if (v) pts.push({v, label, color, row}); };
+  add(c.min_bid, "최저가", "#6b7480", 0);
+  add(c.appraisal, "감정가", "#6b7480", 0);
+  add(c.fair_value, "적정가치", "#2f6fde", 1);
+  if (c.feasible) add(c.ceiling, "내 상한", "#141a24", 2);
+  (c.scenarios || []).forEach((s, i) => add(s.no_loss_ceiling, s.label.split(":")[0] + " 손실0", ["#1f9d55", "#7fb800", "#d98a00", "#d64545"][i] || "#999", 3 + i));
+  const lo = (c.range || {}).low, hi = (c.range || {}).high;
+  const vals = pts.map(p => p.v).concat([lo, hi].filter(Boolean));
+  if (!vals.length) return "";
+  const min = Math.min(...vals) * 0.9, max = Math.max(...vals) * 1.05, W = 488, H = 236, L = 6, R = 6;
+  const x = v => L + (v - min) / (max - min) * (W - L - R);
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="가격 사다리">`;
+  s += `<line x1="${L}" x2="${W - R}" y1="196" y2="196" stroke="#c9ced6"/>`;
+  if (lo && hi) s += `<rect x="${x(lo)}" y="186" width="${x(hi) - x(lo)}" height="20" fill="#d98a00" opacity=".25"/><text x="${(x(lo) + x(hi)) / 2}" y="222" font-size="11" text-anchor="middle" fill="#a36700">경매레이더 예상 범위</text>`;
+  pts.sort((a, b) => a.v - b.v).forEach(p => {
+    const y = 20 + p.row * 22;
+    s += `<line x1="${x(p.v)}" x2="${x(p.v)}" y1="${y + 4}" y2="196" stroke="${p.color}" stroke-dasharray="${p.row >= 3 ? "3,2" : ""}"/>`;
+    s += `<circle cx="${x(p.v)}" cy="196" r="4" fill="${p.color}"/>`;
+    const anchor = x(p.v) > W - 90 ? "end" : x(p.v) < 90 ? "start" : "middle";
+    s += `<text x="${x(p.v)}" y="${y}" font-size="11" text-anchor="${anchor}" fill="${p.color}">${esc(p.label)} ${man(p.v)}</text>`;
+  });
+  return s + "</svg>";
+}
+
+// ---------------------------------------------------------------- 상세 패널
+function panel(c) {
+  const r = c.rights || {}, ev = r.eviction || {};
+  const imgs = (c.images || []).length ? `<div class="gallery">${c.images.map(im => `<img src="${esc(im.src)}" title="${esc(im.caption)}" onclick="lb('${esc(im.src)}','${esc(im.caption)}')">`).join("")}</div>`
+    : `<div class="noimg">사진 없음 — <code>runs/${esc(c.key)}/images/</code> 에 법원 사진·감정평가서 캡처를 넣거나 크롤러 사진 수집을 돌리세요.${c.links.detail ? ` 경매레이더 상세에서 사진 보기: <a href="${esc(c.links.detail)}" target="_blank">열기</a>` : ""}</div>`;
+  const geo = c.geo ? `<a target="_blank" href="https://map.kakao.com/link/roadview/${c.geo.lat},${c.geo.lng}">로드뷰</a> · <a target="_blank" href="https://map.naver.com/p/search/${encodeURIComponent(c.address)}">네이버 지도</a>` : "";
+  let h = `<h2><span class="badge b-${esc(c.verdict)}">${esc(c.verdict)}</span> ${esc(c.court)} ${esc(c.case_no)}${c.item_no ? "-" + esc(c.item_no) : ""}</h2>
+  <div class="note">${esc(c.address)} · ${esc(c.ptype_raw || c.ptype)} ${c.area_m2 ? esc(c.area_m2) + "㎡" : ""} · 유찰 ${c.fail_count ?? "-"}회 · 경매레이더 권리 표시 [${esc(c.rights_badge || "-")}] · 데이터 ${esc(c.data_as_of)}</div>
+  <div class="note">${c.links.detail ? `<a target="_blank" href="${esc(c.links.detail)}">경매레이더 상세</a>` : ""}${c.links.appraisal_pdf ? ` · <a target="_blank" href="${esc(c.links.appraisal_pdf)}">감정평가서</a>` : ""}${c.links.sale_spec ? ` · <a target="_blank" href="${esc(c.links.sale_spec)}">매각물건명세서</a>` : ""}${geo ? " · " + geo : ""}</div>
+  ${imgs}
+  <h3>결론과 입찰가</h3>
+  <div class="kv">
+    <div>내 입찰상한</div><div class="big">${c.feasible ? won(c.ceiling) : "계산 불가"}</div>
+    <div>제약</div><div>${esc(c.binding || (c.ceiling_reasons || []).join(" / "))}</div>
+    <div>경매레이더 예상</div><div>${esc((c.range || {}).text || "-")} <span class="note">— 예상이며 낙찰가를 보장하지 않음</span></div>
+    <div>범위 대비</div><div>${esc(c.vs_estimate || "-")}</div>
+    <div>손익분기 입찰가</div><div>${won(c.break_even)}</div>
+    <div>참고 세후 상한</div><div>${c.tax_path.reference_gain_tax_rate != null ? `${c.tax_path.provisional_ceiling ? won(c.tax_path.provisional_ceiling) : "계산 불가"} (양도세 ${Math.round(c.tax_path.reference_gain_tax_rate * 100)}% 경로, 미검증)` : "-"}</div>
+  </div>
+  ${ladder(c)}
+  ${(c.reasons || []).map(x => `<div class="reason">• ${esc(x)}</div>`).join("")}
+
+  <h3 class="core">권리분석 (핵심)</h3>
+  <div class="note">말소기준: 경매레이더 ${esc((r.baseline_radar || {}).date)} ${esc((r.baseline_radar || {}).basis || "")} / 등기 재계산 ${esc((r.baseline_ours || {}).date)} ${esc((r.baseline_ours || {}).right || "")} → ${r.baseline_agree ? '<span class="ok">일치</span>' : '<span class="no">불일치·확인 불가</span>'}</div>
+  <table><tr><th>접수일</th><th>권리</th><th class="num">금액</th><th>레이더</th><th>재계산</th><th></th></tr>
+  ${(r.rights || []).map(x => `<tr><td>${esc(x.date)}</td><td>${esc(x.right)}${x.note ? `<div class="note">${esc(x.note)}</div>` : ""}</td><td class="num">${x.amount ? man(x.amount) : "-"}</td><td>${esc(x.radar_mark || "-")}</td><td><b>${esc(x.our_mark)}</b></td><td>${x.agree ? '<span class="ok">✓</span>' : '<span class="no">✗</span>'}</td></tr>`).join("")}</table>
+  <table><tr><th>점유자</th><th>유형</th><th>인도명령</th><th>난이도</th><th>기간(개월)</th></tr>
+  ${(r.occupants || []).map(o => `<tr><td>${esc(o.name)}${o.deposit ? `<div class="note">보증금 ${man(o.deposit)}</div>` : ""}</td><td>${esc(o.label)}<div class="note">${esc(o.leverage)}${o.note ? " · " + esc(o.note) : ""}</div></td><td>${esc(o.inducement_order)}</td><td>${esc(o.difficulty)}</td><td>${(o.months || []).join("·")}</td></tr>`).join("")}</table>
+  <div class="note">명도 종합: ${esc(ev.hardest || "-")} · 난이도 ${esc(ev.difficulty || "-")} · ${ev.months_optimistic ?? "-"}~${ev.months_pessimistic ?? "-"}개월(기본 ${ev.months_base ?? "-"}) · 경매레이더 명도비 ${won(ev.radar_eviction_cost)}</div>
+  <table><tr><th>권리 시나리오</th><th class="num">인수액</th><th class="num">보유</th><th class="num">손실없는 상한</th><th>현금</th></tr>
+  ${(c.scenarios || []).map(s => `<tr><td>${esc(s.label)}</td><td class="num">${man(s.assumed_burden)}</td><td class="num">${s.holding_months}개월</td><td class="num">${s.no_loss_ceiling ? won(s.no_loss_ceiling) : "-"}</td><td>${s.cash_ok_at_min_bid ? '<span class="ok">✓</span>' : '<span class="no">✗</span>'}</td></tr>`).join("")}</table>
+
+  <h3>에이전트 분석</h3>
+  <div class="tabs">${Object.keys(c.opinions || {}).map((a, i) => `<button class="${i ? "" : "on"}" onclick="tab(this,'${a}')">${AGENT[a] || a} · ${esc(c.opinions[a].verdict)}</button>`).join("") || '<span class="note">에이전트 의견 없음</span>'}</div>
+  ${Object.entries(c.opinions || {}).map(([a, o], i) => `<div class="op" data-agent="${a}" ${i ? "hidden" : ""}>
+    <p>${esc(o.summary)}</p>
+    <ul>${(o.findings || []).map(f => `<li>${f.topic ? `<b>[${esc(f.topic)}]</b> ` : ""}${esc(f.claim)}${(f.cites || []).length ? `<div class="cite">${f.cites.map(x => `${esc(x.id)} <span class="${x.verified ? "v" : "x"}">${x.verified ? "검증" : "미검증"}</span>`).join(" · ")}</div>` : ""}</li>`).join("")}</ul>
+    ${a === "tax" ? '<div class="note">세무사 agent 의견은 실무 참고용이며 공식 세법 해석이나 세무 자문이 아닙니다.</div>' : ""}
+  </div>`).join("")}
+
+  <h3>서류상 위험</h3>
+  ${(c.findings || []).map(f => `<div class="reason"><span class="sev s-${esc(f.severity)}">${esc(f.severity)}</span><b>${esc(f.title)}</b>${f.waived_by ? " (해소)" : ""}: ${esc(f.detail)}</div>`).join("")}
+
+  <h3>적정가치</h3>
+  <div class="note">중앙 ${won(c.fair_value)} · 밴드 ${man(c.value_low)}~${man(c.value_high)} · 신뢰도 ${esc(c.value_conf)}</div>
+  <table><tr><th>근거</th><th class="num">금액</th><th class="num">가중</th><th class="num">경과(월)</th></tr>
+  ${(c.anchors || []).map(a => `<tr><td>${esc(a.name)}${a.note ? `<div class="note">${esc(a.note)}</div>` : ""}</td><td class="num">${man(a.value)}</td><td class="num">${a.weight}</td><td class="num">${a.age_months}</td></tr>`).join("")}</table>
+  ${(c.value_flags || []).map(f => `<div class="reason"><span class="sev s-${esc(f.severity)}">${esc(f.severity)}</span>${esc(f.message)}</div>`).join("")}
+
+  <h3>입지 — ${c.location.score ?? "점수 없음"}점</h3>
+  <table><tr><th>항목</th><th class="num">점수</th><th>원자료</th></tr>
+  ${(c.location.components || []).map(x => `<tr><td>${esc(x.label)}</td><td class="num">${x.score}</td><td class="note">${esc(JSON.stringify(x.raw))}</td></tr>`).join("")}</table>
+  ${(c.location.notes || []).map(n => `<div class="note">• ${esc(n)}</div>`).join("")}
+
+  <h3>입찰 전 해야 할 일</h3>
+  ${(c.checks || []).map(x => `<div class="reason">☐ ${esc(x)}</div>`).join("")}
+  <p class="note">이 화면은 경매레이더 데이터와 본인 조건으로 만든 분석이며 투자 권유나 법률 자문이 아닙니다. 권리 표시는 경매레이더 판정이고 안전을 보장하지 않습니다.</p>`;
+  return h;
+}
+
+function tab(btn, a) {
+  btn.parentElement.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === btn));
+  document.querySelectorAll("#panel .op").forEach(d => d.hidden = d.dataset.agent !== a);
+}
+function lb(src, cap) { document.getElementById("lbimg").src = src; document.getElementById("lbcap").textContent = cap; document.getElementById("lightbox").style.display = "flex"; }
+
+// ---------------------------------------------------------------- 지도 어댑터(Leaflet / 네이버)
+let MAP, markers = {};
+function pinEl(c) { return `<div class="pin" style="background:${COLOR[c.verdict] || "#888"}"></div>`; }
+
+const Leaf = {
+  init() {
+    MAP = L.map("map").setView([37.5, 126.9], 10);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: "&copy; OpenStreetMap"}).addTo(MAP);
+  },
+  add(i, c) {
+    const m = L.marker([c.geo.lat, c.geo.lng], {icon: L.divIcon({className: "", html: pinEl(c), iconSize: [18, 18], iconAnchor: [9, 9]})}).addTo(MAP);
+    m.bindTooltip(hoverHtml(c), {direction: "auto", offset: [0, -10], className: "hover-tip", opacity: 1});
+    m.on("click", () => select(i, false));
+    markers[i] = m;
+  },
+  fit() { const g = Object.values(markers).map(m => m.getLatLng()); if (g.length) MAP.fitBounds(L.latLngBounds(g).pad(0.3), {maxZoom: 15}); },
+  focus(c) { MAP.setView([c.geo.lat, c.geo.lng], 15); },
+  async geocode(addr) {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&q=" + encodeURIComponent(addr));
+    const j = await r.json(); return j[0] ? {lat: +j[0].lat, lng: +j[0].lon, source: "nominatim"} : null;
+  },
+};
+
+const Naver = {
+  init() { MAP = new naver.maps.Map("map", {center: new naver.maps.LatLng(37.5, 126.9), zoom: 11}); this.iw = new naver.maps.InfoWindow({borderWidth: 0, disableAnchor: true, backgroundColor: "transparent"}); },
+  add(i, c) {
+    const m = new naver.maps.Marker({position: new naver.maps.LatLng(c.geo.lat, c.geo.lng), map: MAP, icon: {content: pinEl(c), anchor: new naver.maps.Point(9, 9)}});
+    naver.maps.Event.addListener(m, "mouseover", () => { this.iw.setContent(`<div style="background:#fff;padding:8px;border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.18)">${hoverHtml(c)}</div>`); this.iw.open(MAP, m); });
+    naver.maps.Event.addListener(m, "mouseout", () => this.iw.close());
+    naver.maps.Event.addListener(m, "click", () => select(i, false));
+    markers[i] = m;
+  },
+  fit() { const ms = Object.values(markers); if (!ms.length) return; const b = new naver.maps.LatLngBounds(ms[0].getPosition(), ms[0].getPosition()); ms.forEach(m => b.extend(m.getPosition())); MAP.fitBounds(b, {top: 60, right: 60, bottom: 60, left: 60}); },
+  focus(c) { MAP.setCenter(new naver.maps.LatLng(c.geo.lat, c.geo.lng)); MAP.setZoom(16); },
+  geocode(addr) {
+    return new Promise(res => naver.maps.Service.geocode({query: addr}, (st, r) => {
+      const a = st === naver.maps.Service.Status.OK && r.v2.addresses[0]; res(a ? {lat: +a.y, lng: +a.x, source: "naver"} : null);
+    }));
+  },
+};
+
+let MAPI = Leaf;
+function select(i, pan) {
+  document.querySelectorAll("#list .item").forEach(e => e.classList.toggle("sel", +e.dataset.i === i));
+  const c = CASES[i];
+  document.getElementById("panel").innerHTML = panel(c);
+  document.getElementById("panel").scrollTop = 0;
+  if (pan && c.geo && MAP) MAPI.focus(c);
+}
+
+async function geocodeMissing() {
+  const st = document.getElementById("geostatus");
+  const todo = CASES.map((c, i) => [c, i]).filter(([c]) => !c.geo);
+  if (!todo.length) return;
+  st.hidden = false;
+  for (const [c, i] of todo) {
+    const key = "geo:" + c.address;
+    let g = JSON.parse(localStorage.getItem(key) || "null");
+    if (!g) {
+      st.textContent = `좌표 찾는 중: ${c.case_no}`;
+      const q = [c.address, c.address.replace(/\s+\S*(층|호)\S*.*$/, ""), c.address.split(/\s+/).slice(0, 4).join(" ")];
+      for (const a of [...new Set(q)]) { try { g = await MAPI.geocode(a); } catch (e) { g = null; } if (g) break; await new Promise(r => setTimeout(r, 1100)); }
+      if (g) localStorage.setItem(key, JSON.stringify(g));
+      await new Promise(r => setTimeout(r, 1100));  // Nominatim 이용정책: 초당 1회
+    }
+    if (g) { c.geo = g; MAPI.add(i, c); }
+  }
+  st.textContent = `좌표 ${CASES.filter(c => c.geo).length}/${CASES.length} (브라우저 지오코딩 — 정확한 위치는 crawl --kakao 로 geo.json 생성)`;
+  renderList(); MAPI.fit();
+}
+
+function start() {
+  renderList();
+  try { MAPI.init(); } catch (e) { document.getElementById("map").innerHTML = '<div class="empty">지도 라이브러리를 불러오지 못했습니다(인터넷 연결·키 확인). 목록과 패널은 쓸 수 있습니다.</div>'; MAP = null; }
+  if (MAP) { CASES.forEach((c, i) => c.geo && MAPI.add(i, c)); MAPI.fit(); geocodeMissing(); }
+  if (CASES.length) select(0, false);
+}
+
+if (CFG.provider === "naver" && CFG.naverKeyId) {
+  MAPI = Naver;
+  const s = document.createElement("script");
+  s.src = "https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=" + encodeURIComponent(CFG.naverKeyId) + "&submodules=geocoder";
+  s.onload = start; s.onerror = () => { MAPI = Leaf; loadLeaflet(); };
+  document.head.appendChild(s);
+} else loadLeaflet();
+function loadLeaflet() { const s = document.createElement("script"); s.src = "vendor/leaflet/leaflet.js"; s.onload = start; s.onerror = start; document.head.appendChild(s); }
+</script>
+</body>
+</html>

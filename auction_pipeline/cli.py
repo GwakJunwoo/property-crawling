@@ -129,6 +129,15 @@ def cmd_crawl(a) -> int:
     return 0
 
 
+def cmd_web(a) -> int:
+    from .web import build as web
+    recs = web.build(Path(a.runs), Path(a.out), a.naver_key or web.naver_key_from_env())
+    print(f"{len(recs)}건 → {Path(a.out) / 'index.html'} (지도: {'네이버' if (a.naver_key or web.naver_key_from_env()) else 'Leaflet/OSM'})")
+    if a.serve:
+        web.serve(Path(a.out), a.port)
+    return 0
+
+
 def cmd_audit(a) -> int:
     from . import audit as audit_mod
     root = Path(a.run)
@@ -188,6 +197,14 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--months", type=int, default=24)
     s.add_argument("--today")
     s.set_defaults(fn=cmd_crawl)
+
+    s = sub.add_parser("web", help="추천 매물 지도 웹 생성(site/)")
+    s.add_argument("--runs", default=str(ROOT / "runs"))
+    s.add_argument("--out", default=str(ROOT / "site"))
+    s.add_argument("--naver-key", help="네이버 클라우드 Maps Client ID(없으면 NAVER_MAP_KEY_ID 환경변수, 그것도 없으면 Leaflet)")
+    s.add_argument("--serve", action="store_true")
+    s.add_argument("--port", type=int, default=8765)
+    s.set_defaults(fn=cmd_web)
 
     s = sub.add_parser("audit", help="사건별 데이터 커버리지·공백 지목")
     s.add_argument("run")
