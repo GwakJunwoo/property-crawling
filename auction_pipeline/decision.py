@@ -225,6 +225,7 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
             "item_no": b.case.get("item_no"),
             "address": b.case.get("address"),
             "sale_date": b.case.get("sale_date"),
+            "min_bid_price": b.case.get("min_bid_price"),
             "data_as_of": b.as_of.isoformat() if b.as_of else None,
             "decided_on": (today or date.today()).isoformat(),
             "estimate_range": b.get("estimate_bid", "expected_range"),

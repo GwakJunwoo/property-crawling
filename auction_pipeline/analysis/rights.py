@@ -112,6 +112,16 @@ def _deposit(t: dict) -> int | None:
     return nums[-1] if nums else None
 
 
+def _ymd(s) -> str | None:
+    """'20260420' 또는 '2026-04-20' → '2026-04-20'."""
+    if not s:
+        return None
+    s = str(s).strip()
+    if re.fullmatch(r"\d{8}", s):
+        return f"{s[:4]}-{s[4:6]}-{s[6:]}"
+    return s
+
+
 def analyze(b: CaseBundle, rules: dict | None = None) -> RightsAnalysis:
     rules = rules or load_eviction_rules()
     issues: list[dict] = []
@@ -232,14 +242,58 @@ def analyze(b: CaseBundle, rules: dict | None = None) -> RightsAnalysis:
     }
 
     # ------------------------------------------------ 4. 인수부담 시나리오 → 입찰상한으로 연결
-    base = max(b.get("get_tenant_burden", "assumed_amount.at_min_bid_price") or 0,
-               b.get("get_tenant_burden", "assumed_amount.at_appraisal_price") or 0)
+    radar_base = max(b.get("get_tenant_burden", "assumed_amount.at_min_bid_price") or 0,
+                     b.get("get_tenant_burden", "assumed_amount.at_appraisal_price") or 0)
     waived = sum((t.get("waived_by_undertaking") or 0) for t in dist.values())
-    opp_deposits = sum((_deposit(t) or 0) for t in b.get("get_tenant_burden", "tenants", []) or []
-                       if t.get("opposable") == "있음")
-    senior_rights = sum((r.amount or 0) for r in rows if r.our_mark == "인수후보" and "임차권" not in r.right)
+    tenants_all = b.get("get_tenant_burden", "tenants", []) or []
+    opp_tenants = [t for t in tenants_all if (t.get("opposable") or "") == "있음"]
+    opp_deposits = sum((_deposit(t) or 0) for t in opp_tenants)
+
+    # 4-1. 배당요구 날짜 검증(대법원 판례·민사집행법 제88조: 종기 뒤 배당요구는 배당에서 제외 → 대항력 임차인 보증금 전액 인수)
+    deadline = _d(_ymd(b.get("get_court_records", "case_dates.dividend_demand_deadline")))
+    # 사람이 문건접수내역에서 확인한 배당요구 접수일(raw/dividend_demand_manual.json: {"tenants":[{"name","dividend_demand_date"}]})
+    manual = {m.get("name"): m for m in (b.get("dividend_demand_manual", "tenants", []) or [])}
+    if manual:
+        opp_tenants = [{**t, **{k: v for k, v in manual.get(t.get("name"), {}).items() if k != "name"}} for t in opp_tenants]
+    late: dict[str, int] = {}
+    unverified: list[str] = []
+    for t in opp_tenants:
+        dd = dist.get(t.get("name"), {})
+        dem = _d(_ymd(t.get("dividend_demand_date")))
+        if deadline and dem and dem > deadline:
+            late[t.get("name")] = _deposit(t) or 0
+            issues.append({"code": "DIVIDEND_DEMAND_LATE", "severity": "KILL",
+                           "message": f"{t.get('name')} 배당요구 {dem} > 배당요구종기 {deadline} → 배당 제외, 보증금 {late[t.get('name')]:,}원 전액 인수"})
+        elif not resolved and dd and (dd.get("expected_dividend") or 0) > 0 and dem is None:
+            unverified.append(t.get("name"))
+    if unverified:
+        issues.append({"code": "DIVIDEND_DEMAND_UNVERIFIED", "severity": "REVIEW",
+                       "message": f"대항력 임차인 {', '.join(unverified)}의 배당을 전제로 인수액을 줄였지만 배당요구 접수일을 확인하지 못함"
+                                  + (f"(종기 {deadline})" if deadline else "(종기 자료 없음)")
+                                  + ". 종기 뒤 배당요구·임차인 아닌 자격(전세권 등)의 배당요구면 보증금이 인수된다"})
+
+    # 4-2. 독립 재계산 인수액: 확약 해소가 아니면, 대항력 임차인 미배당액(종기 지연은 보증금 전액) 합계
+    ours_base = 0
+    if not resolved:
+        for t in opp_tenants:
+            nm = t.get("name")
+            if nm in late:
+                ours_base += late[nm]
+            else:
+                ours_base += (dist.get(nm, {}).get("not_covered_by_dividend") or 0)
+    base, base_basis = radar_base, "경매레이더 인수금액(최저가·감정가 기준 중 큰 값)"
+    if ours_base > radar_base:
+        issues.append({"code": "RADAR_BURDEN_UNDERSTATED", "severity": "REVIEW",
+                       "message": f"독립 재계산 인수액 {ours_base:,}원 > 경매레이더 인수액 {radar_base:,}원 "
+                                  "(대항력 임차인 미배당액·종기 뒤 배당요구 반영). 큰 값을 기본 시나리오로 사용"})
+        base, base_basis = ours_base, f"권리분석 재계산 인수액(경매레이더 {radar_base:,}원보다 큼)"
+
+    # 4-3. 선순위 등기권리(임차권 제외). 같은 사람의 전세권·임차보증금(이중지위, 2010마900)은 한 번만 센다
+    dep_set = {(_deposit(t) or 0) for t in opp_tenants}
+    senior_rights = sum((r.amount or 0) for r in rows if r.our_mark == "인수후보" and "임차권" not in r.right
+                        and not ("전세권" in r.right and (r.amount or 0) in dep_set))
     scen = {
-        "base": {"amount": base, "basis": "경매레이더 인수금액(최저가·감정가 기준 중 큰 값)"},
+        "base": {"amount": base, "basis": base_basis, "radar_amount": radar_base, "recomputed": base > radar_base},
         "undertaking_fails": {"amount": base + waived,
                               "basis": f"확약·포기 효력이 부정되어 미배당 보증금(예상 {waived:,}원)을 인수"} if waived else None,
         "tail": {"amount": max(base + waived, opp_deposits) + senior_rights,

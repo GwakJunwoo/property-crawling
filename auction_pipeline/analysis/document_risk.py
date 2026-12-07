@@ -361,12 +361,28 @@ def analyze(b: CaseBundle, profile: InvestorProfile | None = None, today: date |
                 f"가장 어려운 점유자: {ev['hardest']}(난이도 {ev['difficulty']}, 인도명령 {ev['inducement_order']}), "
                 f"명도 {ev['months_optimistic']}~{ev['months_pessimistic']}개월(기본 {ev['months_base']})",
                 severity="REVIEW" if ev["difficulty"] == "최상" else None)
-        uf = rights.burden_scenarios.get("undertaking_fails")
+        bsc = rights.burden_scenarios
+        base_amt = bsc["base"]["amount"]
+        # 독립 재계산 인수액이 경매레이더보다 크면 그 금액으로 인수 한도 판정(경매레이더 0 판정을 그대로 믿지 않는다)
+        if bsc["base"].get("recomputed") and base_amt > profile.max_assumed_burden \
+                and not any(h.code == "ASSUMED_BURDEN" and h.severity == "KILL" for h in hits):
+            hit("ASSUMED_BURDEN",
+                f"권리분석 재계산 인수액 {base_amt:,}원 (경매레이더 {bsc['base'].get('radar_amount', 0):,}원, "
+                f"한도 {profile.max_assumed_burden:,}원)")
+        uf = bsc.get("undertaking_fails")
         if uf:
-            extra = uf["amount"] - rights.burden_scenarios["base"]["amount"]
+            extra = uf["amount"] - base_amt
             if extra > profile.cash_available:
                 hit("UNDERTAKING_TAIL_EXCEEDS_CASH",
                     f"확약 실패 시 추가 인수 {extra:,}원 > 가용현금 {profile.cash_available:,}원")
+        else:
+            # 꼬리(대항력 보증금 전액 + 선순위 등기권리)가 고려 현금 한도를 넘으면, 기본 인수액이 0이어도 그대로 두지 않는다
+            tail = (bsc.get("tail") or {}).get("amount") or 0
+            limit = max(profile.cash_available, profile.cash_stretch or 0)
+            if tail - base_amt > limit:
+                hit("TAIL_EXCEEDS_CASH",
+                    f"꼬리 시나리오 추가 인수 {tail - base_amt:,}원 > 고려 현금 한도 {limit:,}원 "
+                    f"(기본 인수 {base_amt:,}원). {bsc['tail']['basis']}")
 
     hits.sort(key=lambda f: -SEVERITY_ORDER[f.severity])
     return DocumentRisk(hits)

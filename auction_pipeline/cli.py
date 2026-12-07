@@ -3,6 +3,7 @@
   python -m auction_pipeline collect 2026타경100172 --court 서울중앙지방법원 [--item 1]
   python -m auction_pipeline analyze runs/<key>            # 에이전트에 넘길 analysis.json
   python -m auction_pipeline decide  runs/<key>            # decision.json + report.md (+ 원장 기록)
+  python -m auction_pipeline bidcheck runs/<key> --bid 152300000 --deposit 15230000   # 입찰표 검증
   python -m auction_pipeline screen  search.json           # 검색 결과 1차 거르기
   python -m auction_pipeline ledger  summary|outcome ...
 """
@@ -90,6 +91,25 @@ def cmd_decide(a) -> int:
         ledger_mod.append(Path(a.ledger), ledger_mod.record_from_decision(d))
     print(f"{d['verdict']} | 상한 {d['ceiling'].get('ceiling')} | {root / 'report.md'}")
     return 0
+
+
+def cmd_bidcheck(a) -> int:
+    from .bidsheet import check
+    root = Path(a.run)
+    dp = root / "decision.json"
+    if not dp.exists():
+        print("decision.json 없음 — 먼저 decide 를 돌린다", file=sys.stderr)
+        return 2
+    r = check(json.loads(dp.read_text(encoding="utf-8")), a.bid, a.deposit, deposit_rate=a.deposit_rate,
+              bid_date=a.bid_date)
+    _dump(r, root / "bidcheck.json")
+    print(f"{'OK' if r['ok'] else '중단'} | 입찰가 {r['bid_korean']} | 보증금 필요 {r['deposit_required']}")
+    for e in r["errors"]:
+        print("  [오류]", e)
+    for w in r["warnings"]:
+        print("  [확인]", w)
+    print("  경매레이더 대조:", json.dumps(r["verify"], ensure_ascii=False))
+    return 0 if r["ok"] else 1
 
 
 def cmd_crawl(a) -> int:
@@ -188,6 +208,14 @@ def main(argv: list[str] | None = None) -> int:
             s.add_argument("--record", action="store_true", help="트랙레코드 원장에 기록")
             s.add_argument("--ledger", default=str(DEFAULT_LEDGER))
         s.set_defaults(fn=fn)
+
+    s = sub.add_parser("bidcheck", help="입찰표 금액·보증금을 decision.json 과 대조(자릿수 실수·상한 초과·보증금 부족)")
+    s.add_argument("run")
+    s.add_argument("--bid", type=int, required=True)
+    s.add_argument("--deposit", type=int)
+    s.add_argument("--deposit-rate", type=float)
+    s.add_argument("--bid-date")
+    s.set_defaults(fn=cmd_bidcheck)
 
     s = sub.add_parser("crawl", help="자체 크롤러(국토부 실거래·카카오 입지·호가)")
     s.add_argument("run")
