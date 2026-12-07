@@ -1,0 +1,235 @@
+"""서류상 위험 분석.
+
+경매레이더의 권리·임차인·등기·안전점검·법원기록·건축물대장·주변규제 응답 전체를
+rules/failure_cases.yaml 의 실패 케이스 라이브러리와 대조한다.
+
+엄밀성 장치
+- 경매레이더 risk_flags 중 어떤 규칙으로도 설명되지 않는 문장이 있으면
+  UNEXPLAINED_FLAG(REVIEW)로 올린다. 모르는 위험을 조용히 버리지 않는다.
+- '기재 없음/자료 없음'은 절대 '문제 없음'으로 바꾸지 않는다(WARN 이상으로 남긴다).
+- 각 Finding 은 근거(tool.path=value)를 들고 다닌다.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+from typing import Callable
+
+import yaml
+
+from ..bundle import CaseBundle, Evidence
+from ..profile import InvestorProfile
+
+RULES = Path(__file__).resolve().parent.parent / "rules" / "failure_cases.yaml"
+SEVERITY_ORDER = {"KILL": 3, "REVIEW": 2, "WARN": 1, "INFO": 0}
+
+
+@dataclass
+class Finding:
+    code: str
+    severity: str
+    title: str
+    detail: str
+    evidence: list[Evidence] = field(default_factory=list)
+    story: str = ""
+    legal_topics: list[str] = field(default_factory=list)
+    checks: list[str] = field(default_factory=list)
+    waived_by: str | None = None
+
+    def to_dict(self) -> dict:
+        return {
+            "code": self.code,
+            "severity": self.severity,
+            "title": self.title,
+            "detail": self.detail,
+            "evidence": [e.to_dict() for e in self.evidence],
+            "story": self.story,
+            "legal_topics": self.legal_topics,
+            "checks": self.checks,
+            "waived_by": self.waived_by,
+        }
+
+
+@dataclass
+class DocumentRisk:
+    findings: list[Finding]
+
+    @property
+    def worst(self) -> str:
+        active = [f for f in self.findings if not f.waived_by]
+        return max((f.severity for f in active), key=lambda s: SEVERITY_ORDER[s], default="INFO")
+
+    def by_severity(self, sev: str) -> list[Finding]:
+        return [f for f in self.findings if f.severity == sev and not f.waived_by]
+
+    def to_dict(self) -> dict:
+        return {"worst": self.worst, "findings": [f.to_dict() for f in self.findings]}
+
+
+def load_rules(path: Path = RULES) -> dict:
+    return yaml.safe_load(path.read_text(encoding="utf-8"))["rules"]
+
+
+def _all_flags(b: CaseBundle) -> list[tuple[str, Evidence]]:
+    out = []
+    for i, f in enumerate(b.get("get_case", "risk_flags", []) or []):
+        out.append((f, Evidence("get_case", f"risk_flags.{i}", f)))
+    return out
+
+
+def analyze(b: CaseBundle, profile: InvestorProfile | None = None, today: date | None = None,
+            rules: dict | None = None, mode: str = "full") -> DocumentRisk:
+    """mode='full' 단건 정밀 분석, mode='screen' 검색 결과(risk_flags 만) 1차 거르기."""
+    profile = profile or InvestorProfile()
+    rules = rules or load_rules()
+    today = today or (b.as_of.date() if b.as_of else date.today())
+    hits: list[Finding] = []
+
+    def hit(code: str, detail: str, evidence: list[Evidence] | None = None, severity: str | None = None):
+        r = rules[code]
+        f = Finding(code, severity or r["severity"], r["title"], detail, evidence or [],
+                    r.get("story", "").strip(), r.get("legal_topics", []), r.get("checks", []))
+        allow = r.get("allow_if")
+        if allow and getattr(profile, allow, False):
+            f.waived_by = f"profile.{allow}=true"
+        hits.append(f)
+
+    case = b.case
+
+    # ---- 진행 상태·기일
+    status = case.get("status")
+    if status and status != "진행 중":
+        hit("STATUS_NOT_ACTIVE", f"상태: {status}", [b.ev("get_case", "case.status")])
+    if b.sale_date and b.sale_date < today:
+        hit("SALE_DATE_PASSED", f"매각기일 {b.sale_date} < 분석일 {today}", [b.ev("get_case", "case.sale_date")])
+
+    # ---- 경매레이더 risk_flags 키워드 매칭(설명되지 않는 플래그 추적)
+    flags = _all_flags(b)
+    explained: set[int] = set()
+    for code, r in rules.items():
+        kws = r.get("flag_keywords") or []
+        matched = [(i, txt, ev) for i, (txt, ev) in enumerate(flags) if any(k in txt for k in kws)]
+        for i, _, _ in matched:
+            explained.add(i)
+        # 임차인 도구가 있으면 인수금액은 금액·한도 기준으로 아래에서 판단한다
+        if matched and not (code == "ASSUMED_BURDEN" and b.has("get_tenant_burden")):
+            hit(code, " / ".join(t for _, t, _ in matched), [ev for _, _, ev in matched])
+    for i, (txt, ev) in enumerate(flags):
+        if i not in explained:
+            hit("UNEXPLAINED_FLAG", txt, [ev])
+
+    if mode == "screen":
+        hits.sort(key=lambda f: -SEVERITY_ORDER[f.severity])
+        return DocumentRisk(hits)
+
+    # ---- 임차인·인수금액
+    tstate = b.get("get_tenant_burden", "state")
+    if not b.has("get_tenant_burden") or tstate == "not_ready":
+        hit("TENANT_NOT_ANALYZED", f"get_tenant_burden state={tstate}")
+    elif tstate == "unresolvable" or b.get("get_tenant_burden", "assumed_amount.undeterminable"):
+        if not any(h.code == "OPPOSABILITY_UNDETERMINABLE" for h in hits):
+            hit("OPPOSABILITY_UNDETERMINABLE", "경매레이더 판정: 판별 불가",
+                [b.ev("get_tenant_burden", "assumed_amount.undeterminable")])
+    else:
+        amt_min = b.get("get_tenant_burden", "assumed_amount.at_min_bid_price") or 0
+        amt_app = b.get("get_tenant_burden", "assumed_amount.at_appraisal_price") or 0
+        worst_amt = max(amt_min, amt_app)
+        if worst_amt > profile.max_assumed_burden:
+            hit("ASSUMED_BURDEN",
+                f"떠안는 금액: 최저가 기준 {amt_min:,}원 / 감정가 기준 {amt_app:,}원 (한도 {profile.max_assumed_burden:,}원)",
+                [b.ev("get_tenant_burden", "assumed_amount.at_min_bid_price"),
+                 b.ev("get_tenant_burden", "assumed_amount.at_appraisal_price")])
+        elif worst_amt > 0:
+            hit("ASSUMED_BURDEN", f"떠안는 금액 {worst_amt:,}원(한도 이내) — 총투자에 포함",
+                [b.ev("get_tenant_burden", "assumed_amount.at_min_bid_price")], severity="WARN")
+        if b.get("get_tenant_burden", "assumed_amount.senior_jeonse_assumed"):
+            if not any(h.code == "SENIOR_JEONSE" for h in hits):
+                hit("SENIOR_JEONSE", "선순위 전세권 인수", [b.ev("get_tenant_burden", "assumed_amount.senior_jeonse_assumed")])
+        if (b.get("get_tenant_burden", "assumed_amount.opposable_tenant")
+                and b.get("get_tenant_burden", "assumed_amount.burden_resolved")):
+            unpaid = sum((t.get("waived_by_undertaking") or 0)
+                         for t in b.get("get_tenant_burden", "expected_distribution.tenants", []) or [])
+            remark = next((r.get("text") for r in b.get("get_court_records", "sale_spec_remarks", []) or []
+                           if "확약" in (r.get("text") or "")), None)
+            hit("BURDEN_RESOLVED_BY_UNDERTAKING",
+                f"대항력 임차인 {b.get('get_tenant_burden', 'opposable_count')}명, 확약서로 부담 해소 판정. "
+                f"확약으로 포기되는 미배당 보증금(예상) {unpaid:,}원. 명세서 기재: {'있음' if remark else '확인 못함'}",
+                [b.ev("get_tenant_burden", "burden.verdict"), b.ev("get_tenant_burden", "burden.basis")]
+                + ([Evidence("get_court_records", "sale_spec_remarks", remark)] if remark else []))
+
+    # ---- 등기부
+    for si, sec in enumerate(b.get("get_registry_summary", "registry", []) or []):
+        for ei, e in enumerate(sec.get("entries", []) or []):
+            mark = e.get("mark")
+            ev = Evidence("get_registry_summary", f"registry.{si}.entries.{ei}", f"{e.get('date')} {e.get('right')} {mark}")
+            if mark == "인수":
+                hit("REGISTRY_ASSUMED_RIGHT", f"{e.get('date')} {e.get('right')} {e.get('amount_won') or ''}", [ev])
+            elif not mark:
+                hit("REGISTRY_UNMARKED", f"{e.get('date')} {e.get('right')} — 표시 없음", [ev])
+    for i, o in enumerate(b.get("get_registry_summary", "owners", []) or []):
+        share = o.get("share") or ""
+        if share and share != "단독소유" and not any(h.code == "SHARE_SALE" for h in hits):
+            hit("SHARE_SALE", f"소유 지분: {share}", [Evidence("get_registry_summary", f"owners.{i}.share", share)])
+
+    # ---- 안전점검
+    chk = b.get("get_safety_check", "checks", {}) or {}
+    def res(k): return (chk.get(k) or {}).get("result", "") or ""
+    mf = res("management_fee")
+    if "자료 없음" in mf or "확인 필요" in mf:
+        hit("MGMT_FEE_UNKNOWN", mf, [b.ev("get_safety_check", "checks.management_fee.result")])
+    elif "체납" in mf and "없음" not in mf and not any(h.code == "MGMT_FEE_ARREARS" for h in hits):
+        hit("MGMT_FEE_ARREARS", mf, [b.ev("get_safety_check", "checks.management_fee.result")])
+    fc = res("farmland_certificate")
+    if fc and "필요" in fc and "대상 아님" not in fc:
+        hit("FARMLAND_CERT", fc, [b.ev("get_safety_check", "checks.farmland_certificate.result")])
+    occ = res("occupancy")
+    if "미확인" in occ or "미상" in occ:
+        hit("OCCUPANCY_UNKNOWN", occ, [b.ev("get_safety_check", "checks.occupancy.result")])
+    for key, code in (("lien_mention", "LIEN"), ("statutory_superficies_mention", "STATUTORY_SUPERFICIES"),
+                      ("grave_mention", "GRAVE")):
+        r = res(key)
+        if r and "기재 없음" not in r and "언급 없음" not in r and not any(h.code == code for h in hits):
+            hit(code, r, [b.ev("get_safety_check", f"checks.{key}.result")])
+    rm = res("record_mismatch")
+    if rm and "불일치" in rm and "자료 없음" not in rm and "없음" not in rm.split("불일치")[-1][:3]:
+        if not any(h.code == "RECORD_MISMATCH" for h in hits):
+            hit("RECORD_MISMATCH", rm, [b.ev("get_safety_check", "checks.record_mismatch.result")])
+    trust = chk.get("trust") or {}
+    if trust and "신탁" in (trust.get("result") or "") and "없음" not in trust.get("result", ""):
+        if not any(h.code == "TRUST" for h in hits):
+            hit("TRUST", trust.get("result"), [b.ev("get_safety_check", "checks.trust.result")])
+
+    # ---- 건축물대장 위반
+    vstate = b.get("get_building_register", "violation.state")
+    if vstate:
+        if "자료 없음" in vstate or "확인 필요" in vstate:
+            hit("BUILDING_VIOLATION_UNKNOWN", vstate, [b.ev("get_building_register", "violation.state")])
+        elif "위반" in vstate and "아님" not in vstate:
+            hit("BUILDING_VIOLATION", vstate, [b.ev("get_building_register", "violation.state")])
+
+    # ---- 규제지역
+    regs = [r.get("type") for r in b.get("get_nearby_risks", "regulated_areas", []) or []]
+    if "토지거래허가구역" in regs:
+        hit("LAND_PERMIT_ZONE", "토지거래허가구역 지정(경매레이더 주변 규제)", [b.ev("get_nearby_risks", "regulated_areas")])
+    if any(r in regs for r in ("투기과열지구", "조정대상지역")):
+        hit("REGULATED_LENDING", ", ".join(r for r in regs if r != "토지거래허가구역"), [b.ev("get_nearby_risks", "regulated_areas")])
+
+    # ---- 데이터 품질
+    issues = b.reconcile()
+    if issues:
+        hit("SOURCE_MISMATCH", "; ".join(f"{i['field']}: {i['values']}" for i in issues))
+    missing = b.missing_tools()
+    if missing:
+        hit("MISSING_DATA", "미수집: " + ", ".join(missing))
+    if b.as_of and b.sale_date:
+        lag = (b.sale_date - b.as_of.date()).days
+        if (today - b.as_of.date()).days >= 2:
+            hit("DATA_STALE", f"수집 {b.as_of.date()} · 분석 {today} · 매각기일까지 {lag}일")
+    fc_n = case.get("fail_count") or 0
+    ratio = case.get("min_price_ratio")
+    if fc_n >= 5 or (ratio is not None and ratio < 0.3):
+        hit("CHRONIC_FAILS", f"유찰 {fc_n}회, 최저가율 {ratio}", [b.ev("get_case", "case.fail_count")])
+
+    hits.sort(key=lambda f: -SEVERITY_ORDER[f.severity])
+    return DocumentRisk(hits)

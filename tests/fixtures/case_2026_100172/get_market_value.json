@@ -1,0 +1,113 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:37",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002102026013010017211?from=ai_mcp",
+ "state": "ready",
+ "case": {
+  "case_no": "2026타경100172",
+  "court": "서울중앙지방법원",
+  "item_no": 1,
+  "address": "서울특별시 관악구 신림동 1421-1 신림큐브 5층507호",
+  "property_type": "아파트",
+  "appraisal_price": 136000000,
+  "min_bid_price": 69632000,
+  "sale_date": "2026-12-15",
+  "status": "진행 중"
+ },
+ "estimate": {
+  "estimated_market_value": 114350000,
+  "appraisal_price": 136000000,
+  "min_bid_price": 69632000,
+  "real_trade_average": 112730000,
+  "level": "저평가",
+  "value_score": 74,
+  "as_of": "2026-11-11"
+ },
+ "value_range": {
+  "low": 121440000,
+  "high": 131560000,
+  "confidence": "낮음"
+ },
+ "estimate_methods": [
+  {
+   "method": "같은 단지 과거 실거래",
+   "value": 126500000,
+   "samples": 13
+  }
+ ],
+ "comparable_trades": [
+  {
+   "area_m2": 12.96,
+   "floor": 7,
+   "traded_month": "2023-06",
+   "price": 126500000
+  },
+  {
+   "area_m2": 12.96,
+   "floor": 10,
+   "traded_month": "2022-12",
+   "price": 160000000
+  },
+  {
+   "area_m2": 12.96,
+   "floor": 8,
+   "traded_month": "2022-06",
+   "price": 160000000
+  },
+  {
+   "area_m2": 12.96,
+   "floor": 10,
+   "traded_month": "2022-05",
+   "price": 99000000
+  },
+  {
+   "area_m2": 12.96,
+   "floor": 9,
+   "traded_month": "2022-03",
+   "price": 130000000
+  },
+  {
+   "area_m2": 12.96,
+   "floor": 7,
+   "traded_month": "2021-12",
+   "price": 121000000
+  },
+  {
+   "area_m2": 12.96,
+   "floor": 8,
+   "traded_month": "2021-06",
+   "price": 109000000
+  },
+  {
+   "area_m2": 12.96,
+   "floor": 7,
+   "traded_month": "2021-05",
+   "price": 114500000
+  }
+ ],
+ "judgments": [
+  {
+   "code": "VX-C",
+   "judge": "실거래 비교기",
+   "result": "참고",
+   "finding": "실거래 3건 · 평균 11,273만원",
+   "facts": [
+    {
+     "label": "표본",
+     "value": "3건"
+    },
+    {
+     "label": "범위",
+     "value": "10,950만원 ~ 11,435만원"
+    },
+    {
+     "label": "최근 거래",
+     "value": "202610"
+    }
+   ]
+  }
+ ]
+}

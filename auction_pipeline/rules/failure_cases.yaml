@@ -1,0 +1,244 @@
+# 경매 실패 케이스 라이브러리 = 서류 위험 규칙.
+# severity
+#   KILL   : 입찰 금지. 프로필에서 명시적으로 허용하지 않는 한 오케스트레이터가 뒤집을 수 없다.
+#   REVIEW : 변호사/리스크 agent 의 확인이 끝나기 전엔 '조건부'까지만 가능.
+#   WARN   : 입찰상한에 추가 안전마진을 요구하거나 실사 체크리스트에 올린다.
+#   INFO   : 참고.
+# legal_topics: 변호사 agent 가 korean-law MCP 로 조문·판례를 찾아 인용검증할 주제.
+# checks: 사람이 입찰 전에 직접 해야 할 일(페이퍼워크 자동화의 입력).
+# flag_keywords: 경매레이더 risk_flags 문장에 이 단어가 있으면 이 규칙이 그 플래그를 '설명'한 것으로 본다.
+
+rules:
+  STATUS_NOT_ACTIVE:
+    title: 진행 중이 아닌 물건
+    severity: KILL
+    story: 변경·취하·정지된 사건에 입찰 준비 비용만 쓰고 끝나는 경우.
+    checks: [법원경매정보에서 당일 진행 여부 재확인]
+
+  SALE_DATE_PASSED:
+    title: 매각기일 경과
+    severity: KILL
+    story: 지난 기일 데이터로 분석한 경우.
+    checks: [다음 기일 공고 확인]
+
+  ASSUMED_BURDEN:
+    title: 낙찰자가 떠안는 임차보증금
+    severity: KILL
+    flag_keywords: ["낙찰자가 떠안음", "떠안을 수 있음"]
+    story: >-
+      대항력 있는 임차인이 배당으로 보증금을 다 못 받으면 남는 금액을 낙찰자가 물어줘야 한다.
+      최저가가 감정가의 1%까지 떨어진 빌라 다수가 이 유형(전세사기 물건)이며, 싸 보이는 가격 + 인수금액 = 시세 이상이 된다.
+    legal_topics: [주택임대차보호법 제3조 대항력, 주택임대차보호법 제3조의5 경매에 의한 임차권 소멸, 대항력과 우선변제권 겸유 임차인 배당요구 후 잔액 인수]
+    checks: [전입세대 열람, 매각물건명세서 원문 확인, 인수금액을 총투자에 포함해 재계산]
+
+  OPPOSABILITY_UNDETERMINABLE:
+    title: 임차인 대항력 판별 불가
+    severity: KILL
+    flag_keywords: ["판별 불가"]
+    story: 대항력 여부를 모르면 인수금액의 상한을 모른다 = 손실 상한이 없는 포지션.
+    legal_topics: [주택임대차보호법 제3조 대항력 요건 전입 점유]
+    checks: [전입세대 열람, 현황조사서 원문, 임차인 탐문]
+
+  TENANT_NOT_ANALYZED:
+    title: 임차인 분석 전
+    severity: REVIEW
+    story: 판정이 아직 없는 상태에서 입찰하면 대항력 임차인을 놓칠 수 있다.
+    checks: [매각물건명세서·현황조사서 직접 확인]
+
+  SENIOR_JEONSE:
+    title: 선순위 전세권 인수
+    severity: KILL
+    flag_keywords: ["선순위 전세권"]
+    story: 말소기준보다 앞선 전세권이 배당요구를 안 하면 낙찰자가 전세금 전액을 인수한다.
+    legal_topics: [민사집행법 제91조 인수주의와 잉여주의, 선순위 전세권 배당요구 효과]
+    checks: [전세권 배당요구 여부 확인]
+
+  BURDEN_RESOLVED_BY_UNDERTAKING:
+    title: 대항력 임차인 부담이 '확약서'로 해소된 것으로 판정
+    severity: REVIEW
+    story: >-
+      대항력 임차인(주로 HUG·LH·SGI 등 보증기관)이 대항력 포기·임차권등기 말소 동의 확약서를 냈다는 이유로 인수액 0원 판정.
+      확약서 내용·제출 주체·철회 가능성·명세서 기재 여부에 따라 결론이 달라질 수 있고, 배당 못 받은 임차인의 명도 저항도 남는다.
+    legal_topics: [대항력 포기 확약서 효력 판례, 임차권등기명령 주택임대차보호법 제3조의3, 매각물건명세서 기재와 매수인 신뢰 보호]
+    checks: [매각물건명세서 원문에 확약서 기재 확인, 확약서 제출 주체가 현재 임차권자와 같은지 확인, 명도 대상 실제 점유자 확인]
+
+  LEASE_REGISTRATION:
+    title: 임차권등기
+    severity: REVIEW
+    flag_keywords: ["임차권등기"]
+    story: 임차권등기 임차인은 이사 나가도 대항력이 유지된다. 배당 부족분 인수 여부를 반드시 계산해야 한다.
+    legal_topics: [주택임대차보호법 제3조의3 임차권등기명령]
+    checks: [임차권등기 일자와 말소기준일 비교]
+
+  RE_AUCTION:
+    title: 재매각(이전 매수인 대금 미납)
+    severity: REVIEW
+    flag_keywords: ["재매각"]
+    story: >-
+      앞선 낙찰자가 보증금을 포기하고 잔금을 안 냈다 = 그 사람이 뒤늦게 발견한 문제가 있을 가능성.
+      재매각은 입찰보증금이 최저가의 20% 등으로 올라가는 특별매각조건이 붙는 경우가 많다.
+    legal_topics: [민사집행법 제138조 재매각, 재매각 입찰보증금 특별매각조건]
+    checks: [전 낙찰자 미납 사유 추정(명세서·문건접수 내역), 입찰보증금 비율 확인]
+
+  SPECIAL_SALE_CONDITION:
+    title: 특별매각조건
+    severity: REVIEW
+    flag_keywords: ["특별매각조건"]
+    story: 농취증 미제출 시 보증금 몰수, 보증금 20% 등 일반 규칙과 다른 조건.
+    checks: [매각물건명세서 특별매각조건 원문 확인]
+
+  SHARE_SALE:
+    title: 지분 매각
+    severity: KILL
+    allow_if: allow_share_sale
+    flag_keywords: ["지분"]
+    story: 지분만 사면 단독 사용·대출이 어렵고, 공유물분할 소송까지 가야 현금화된다.
+    legal_topics: [민법 제269조 공유물분할, 민사집행법 제140조 공유자 우선매수권]
+    checks: [공유자 우선매수 신고 여부, 공유자 구성]
+
+  LIEN:
+    title: 유치권 신고·기재
+    severity: KILL
+    allow_if: allow_special_rights
+    flag_keywords: ["유치권"]
+    story: 공사대금 유치권은 낙찰 후에도 점유자가 버틸 수 있고, 성립 여부 다툼이 소송으로 간다.
+    legal_topics: [민법 제320조 유치권, 민사집행법 제91조 제5항 유치권 인수, 압류 이후 점유 취득 유치권 대항 불가 판례]
+    checks: [유치권 신고서 내용, 점유 개시 시점, 공사 실재 여부]
+
+  STATUTORY_SUPERFICIES:
+    title: 법정지상권
+    severity: KILL
+    allow_if: allow_special_rights
+    flag_keywords: ["법정지상권"]
+    story: 토지만 낙찰받았는데 건물 소유자가 법정지상권을 가지면 토지 사용이 묶인다.
+    legal_topics: [민법 제366조 법정지상권, 관습법상 법정지상권 판례]
+    checks: [토지·건물 소유자 동일성 이력]
+
+  GRAVE:
+    title: 분묘 기재
+    severity: REVIEW
+    flag_keywords: ["분묘"]
+    story: 분묘기지권이 인정되면 이장 협의·소송이 필요하다.
+    legal_topics: [분묘기지권 판례, 장사 등에 관한 법률 제27조]
+    checks: [현장 확인, 분묘 수·연고자]
+
+  LANDLOCKED:
+    title: 맹지 기재
+    severity: KILL
+    flag_keywords: ["맹지"]
+    story: 도로에 접하지 않으면 건축허가가 안 나와 가치가 크게 떨어진다.
+    legal_topics: [건축법 제44조 대지와 도로의 관계, 민법 제219조 주위토지통행권]
+    checks: [지적도·현황도로 확인]
+
+  FARMLAND_CERT:
+    title: 농지취득자격증명 필요
+    severity: REVIEW
+    story: 매각결정기일까지 농취증을 못 내면 매각불허가 + 입찰보증금 몰수가 걸린 법원이 많다.
+    legal_topics: [농지법 제8조 농지취득자격증명]
+    checks: [입찰 전 읍면동 농취증 발급 가능성 사전 문의]
+
+  BUILDING_VIOLATION:
+    title: 위반건축물 등재
+    severity: REVIEW
+    story: 이행강제금이 낙찰자에게 계속 부과되고, 대출이 거절되거나 원상복구 비용이 든다.
+    legal_topics: [건축법 제80조 이행강제금, 건축법 제79조 위반 건축물 등에 대한 조치]
+    checks: [건축물대장 표제부·전유부 위반 표시, 원상복구 비용 견적]
+
+  BUILDING_VIOLATION_UNKNOWN:
+    title: 위반건축물 판정 자료 없음
+    severity: WARN
+    story: 자료 없음은 위반 없음이 아니다.
+    checks: [세움터에서 건축물대장 표제부 발급]
+
+  RECORD_MISMATCH:
+    title: 등기·대장·현황 불일치
+    severity: REVIEW
+    flag_keywords: ["불일치"]
+    story: 면적·용도·호수가 서로 다르면 대출 불가, 매각불허가, 하자 다툼으로 이어진다.
+    checks: [등기부·건축물대장·현황 면적 대조]
+
+  MGMT_FEE_ARREARS:
+    title: 관리비 체납
+    severity: WARN
+    flag_keywords: ["관리비"]
+    story: 체납 관리비 중 공용부분은 낙찰자가 승계한다는 판례가 있어 비용에 넣어야 한다.
+    legal_topics: [집합건물의 소유 및 관리에 관한 법률 제18조 공용부분 채권 특별승계인 승계 판례]
+    checks: [관리사무소에 체납액·공용/전유 구분 문의]
+
+  MGMT_FEE_UNKNOWN:
+    title: 관리비 체납 여부 자료 없음
+    severity: WARN
+    story: 확인 안 한 체납 관리비가 낙찰 후 청구되는 경우.
+    checks: [관리사무소에 체납액 문의]
+
+  OCCUPANCY_UNKNOWN:
+    title: 점유자 미확인
+    severity: WARN
+    story: 누가 사는지 모르면 명도 기간·비용을 추정할 수 없다(인도명령 대상 여부도 불명).
+    legal_topics: [민사집행법 제136조 부동산 인도명령]
+    checks: [현장 방문, 우편함·전기계량기 확인, 전입세대 열람]
+
+  TRUST:
+    title: 신탁 물건
+    severity: REVIEW
+    flag_keywords: ["신탁"]
+    story: 신탁원부상 우선수익자 관계에 따라 인수 권리나 명도 주체가 달라진다.
+    checks: [신탁원부 열람]
+
+  REGISTRY_ASSUMED_RIGHT:
+    title: 등기부에 '인수' 표시된 권리
+    severity: KILL
+    story: 말소기준보다 앞선 가처분·지상권·지역권 등은 낙찰 후에도 남는다.
+    legal_topics: [민사집행법 제91조 인수주의, 선순위 가처분 인수 판례]
+    checks: [인수 권리 내용·금액 확인]
+
+  REGISTRY_UNMARKED:
+    title: 소멸/인수 표시가 없는 등기 권리
+    severity: REVIEW
+    story: 판정이 비어 있는 권리는 사람이 직접 소멸 여부를 판단해야 한다.
+    checks: [해당 권리 접수일과 말소기준일 비교]
+
+  LAND_PERMIT_ZONE:
+    title: 토지거래허가구역 안
+    severity: REVIEW
+    story: >-
+      규제지역에서 경매 취득 시 토지거래허가 면제 여부, 실거주 의무, 자금조달계획서 제출 대상 여부를
+      확인하지 않으면 잔금·임대 계획이 틀어질 수 있다. 결론은 변호사 agent 가 법령 원문으로 확인한다.
+    legal_topics: [부동산 거래신고 등에 관한 법률 제11조 토지거래허가, 부동산 거래신고 등에 관한 법률 제14조 국가 등의 토지거래계약에 관한 특례, 같은 법 시행령 경매 허가 특례 조항]
+    checks: [관할 구청 토지정보과 문의, 임대 가능 여부 확인]
+
+  REGULATED_LENDING:
+    title: 투기과열·조정대상지역(대출·세금 규제)
+    severity: WARN
+    story: LTV·DSR·주담대 한도와 다주택 취득세 중과가 일반 지역과 달라 자금계획이 깨질 수 있다.
+    checks: [경락잔금대출 사전 상담(LTV·한도), 보유 주택 수 기준 취득세 확인]
+
+  SOURCE_MISMATCH:
+    title: 출처 간 사실 불일치
+    severity: REVIEW
+    story: 감정가·최저가·기일이 출처마다 다르면 기일 변경·정정 가능성. 틀린 금액으로 입찰표를 쓰는 사고로 이어진다.
+    checks: [법원경매정보 원문으로 확정]
+
+  MISSING_DATA:
+    title: 필수 데이터 미수집
+    severity: REVIEW
+    story: 안 본 것은 위험이 없는 것이 아니다.
+    checks: [누락 도구 재수집]
+
+  DATA_STALE:
+    title: 데이터 시점 오래됨
+    severity: WARN
+    story: 수집 이후 취하·변경·임차인 추가 신고가 있을 수 있다.
+    checks: [매각기일 전날 재수집]
+
+  CHRONIC_FAILS:
+    title: 비정상적으로 많이 유찰
+    severity: WARN
+    story: 가격이 바닥까지 갔다는 것은 시장이 아는 숨은 문제가 있다는 신호일 수 있다.
+    checks: [유찰 사유 가설을 세우고 하나씩 반증]
+
+  UNEXPLAINED_FLAG:
+    title: 규칙으로 설명되지 않는 위험 표시
+    severity: REVIEW
+    story: 라이브러리에 없는 유형. 무시하지 않고 사람이 본다.
+    checks: [경매레이더 상세에서 해당 표시 근거 확인]

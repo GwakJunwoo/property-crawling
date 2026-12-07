@@ -1,0 +1,36 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:37",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002102026013010017211?from=ai_mcp",
+ "case_no": "2026타경100172",
+ "court": "서울중앙지방법원",
+ "item_no": 1,
+ "sale_date": "2026-12-15",
+ "status": "진행 중",
+ "appraisal_price": 136000000,
+ "min_bid_price": 69632000,
+ "fail_count": 3,
+ "this_round_sale_probability": {
+  "probability_pct": 39.8,
+  "sample": 598
+ },
+ "expected_range": {
+  "low": 80240000,
+  "high": 96560000,
+  "low_ratio": 0.59,
+  "high_ratio": 0.71,
+  "text": "80,240,000원 ~ 96,560,000원 (감정가의 59~71%)",
+  "basis": "유사 물건 낙찰 사례 119건 기준 경매레이더 예상 범위"
+ },
+ "expected_bidders": {
+  "low": 1,
+  "high": 2,
+  "text": "예상 입찰자 1~2명"
+ },
+ "notes": [
+  "이 범위는 이번 회차에 매각된다면의 값입니다."
+ ]
+}

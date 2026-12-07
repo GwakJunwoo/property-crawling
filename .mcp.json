@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "auction-radar": {
+      "type": "http",
+      "url": "https://auction-radar.com/mcp"
+    },
+    "korean-law": {
+      "type": "http",
+      "url": "https://mcp.gomdori.app/law",
+      "headers": { "apikey": "${LAW_OC:-}" }
+    },
+    "taxdoctor": {
+      "type": "http",
+      "url": "https://mcp.taxdoctorai.com/mcp"
+    }
+  }
+}

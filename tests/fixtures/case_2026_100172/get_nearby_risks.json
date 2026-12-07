@@ -1,0 +1,91 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:37",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002102026013010017211?from=ai_mcp",
+ "case": {
+  "case_no": "2026타경100172",
+  "court": "서울중앙지방법원",
+  "item_no": 1,
+  "address": "서울특별시 관악구 신림동 1421-1 신림큐브 5층507호",
+  "property_type": "아파트",
+  "appraisal_price": 136000000,
+  "min_bid_price": 69632000,
+  "sale_date": "2026-12-15",
+  "status": "진행 중"
+ },
+ "power_infra": {
+  "nearest_line": null,
+  "tower_estimated_in_parcel": 0,
+  "towers_within_100m": 0,
+  "substation": {
+   "distance_m": 1034,
+   "voltage_kv": 154
+  }
+ },
+ "avoid_facilities": {
+  "radius_m": 2000,
+  "count": 68,
+  "by_kind": {
+   "여관·모텔": 61,
+   "여인숙": 7
+  },
+  "nearest": [
+   {
+    "kind": "여관·모텔",
+    "distance_m": 48
+   },
+   {
+    "kind": "여관·모텔",
+    "distance_m": 54
+   },
+   {
+    "kind": "여관·모텔",
+    "distance_m": 55
+   },
+   {
+    "kind": "여관·모텔",
+    "distance_m": 57
+   },
+   {
+    "kind": "여관·모텔",
+    "distance_m": 62
+   },
+   {
+    "kind": "여관·모텔",
+    "distance_m": 75
+   },
+   {
+    "kind": "여관·모텔",
+    "distance_m": 109
+   },
+   {
+    "kind": "여관·모텔",
+    "distance_m": 116
+   }
+  ]
+ },
+ "regulated_areas": [
+  {
+   "type": "투기과열지구",
+   "since": "2025-10-15"
+  },
+  {
+   "type": "조정대상지역",
+   "since": "2025-10-15"
+  },
+  {
+   "type": "토지거래허가구역",
+   "since": "2025-10-15"
+  }
+ ],
+ "redevelopment_zones": [],
+ "district_unit_plan": [
+  {
+   "name": "신림지구중심 지구단위계획구역"
+  }
+ ],
+ "water_unsupplied": null
+}

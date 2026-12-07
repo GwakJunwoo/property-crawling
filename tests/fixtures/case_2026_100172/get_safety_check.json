@@ -1,0 +1,46 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:37",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002102026013010017211?from=ai_mcp",
+ "state": "ready",
+ "case": {
+  "case_no": "2026타경100172",
+  "court": "서울중앙지방법원",
+  "item_no": 1,
+  "address": "서울특별시 관악구 신림동 1421-1 신림큐브 5층507호",
+  "property_type": "아파트",
+  "appraisal_price": 136000000,
+  "min_bid_price": 69632000,
+  "sale_date": "2026-12-15",
+  "status": "진행 중"
+ },
+ "checks": {
+  "management_fee": {
+   "result": "확인 필요 — 체납 여부 자료 없음"
+  },
+  "farmland_certificate": {
+   "result": "대상 아님(농지 없음)"
+  },
+  "occupancy": {
+   "result": "점유자 미확인"
+  },
+  "lien_mention": {
+   "result": "현황조사서·감정평가서에 유치권 기재 없음(유치권이 없다는 보장은 아님)"
+  },
+  "statutory_superficies_mention": {
+   "result": "현황조사서·감정평가서에 법정지상권 기재 없음(법정지상권이 없다는 보장은 아님)"
+  },
+  "grave_mention": {
+   "result": "현황조사서·감정평가서에 분묘 기재 없음"
+  },
+  "building_ledger_violation_mark": {
+   "result": "대장(전유부)에는 표시 없음 — 표제부 확인 필요"
+  },
+  "record_mismatch": {
+   "result": "공부 불일치 판정 자료 없음(불일치가 없다는 보장은 아님)"
+  }
+ }
+}

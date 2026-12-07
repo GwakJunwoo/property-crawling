@@ -1,0 +1,193 @@
+"""토탈 오케스트레이션의 결정론적 판정부.
+
+LLM 에이전트(변호사·공인중개사·리스크 관리자)의 의견 JSON 과 분석 모듈 결과를
+합쳐 최종 판정(입찰 / 조건부 / 패스)과 입찰상한을 낸다. 규칙은 고정돼 있어서
+같은 입력이면 같은 결론이 나온다(트랙레코드 채점 가능).
+
+판정 규칙(위에서부터 먼저 걸리는 것)
+1. 활성 KILL 위험 → 패스
+2. 어떤 에이전트든 STOP → 패스
+3. 입찰상한 계산 불가(현금·수익률 미충족) → 패스
+4. 입지 점수 < 프로필 하한 → 패스
+5. 해소되지 않은 REVIEW 위험 → 조건부(체크리스트 완료 전 입찰 금지)
+6. 그 외 → 입찰(상한 이하)
+
+REVIEW 해소는 변호사·리스크 관리자 의견의 resolved_findings 로만 가능하고,
+법령·판례 인용이 있다면 모두 verified=true(korean-law 로 원문 확인)여야 인정한다.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field, replace
+from datetime import date
+from pathlib import Path
+
+from .analysis import document_risk, funding, location, valuation
+from .bundle import CaseBundle
+from .profile import InvestorProfile
+
+AGENTS = ("lawyer", "broker", "risk_manager", "tax")
+RESOLVERS = ("lawyer", "risk_manager", "tax")
+VERDICTS = ("GO", "CAUTION", "STOP")
+TAX_OVERRIDES = ("acq_tax_rate", "gain_tax_rate")
+
+
+@dataclass
+class Decision:
+    verdict: str
+    reasons: list[str]
+    ceiling: dict
+    valuation: dict
+    location: dict
+    document_risk: dict
+    opinions: dict
+    open_checks: list[str] = field(default_factory=list)
+    resolved: list[dict] = field(default_factory=list)
+    rejected_resolutions: list[dict] = field(default_factory=list)
+    meta: dict = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        return self.__dict__.copy()
+
+
+def load_opinions(root: Path) -> dict:
+    out = {}
+    d = root / "opinions"
+    if d.is_dir():
+        for a in AGENTS:
+            p = d / f"{a}.json"
+            if p.exists():
+                o = json.loads(p.read_text(encoding="utf-8"))
+                validate_opinion(a, o)
+                out[a] = o
+    return out
+
+
+def validate_opinion(agent: str, o: dict) -> None:
+    """에이전트 의견 스키마 검사. 어기면 조용히 넘기지 않고 실패시킨다."""
+    errs = []
+    if o.get("verdict") not in VERDICTS:
+        errs.append(f"verdict 는 {VERDICTS} 중 하나")
+    if not isinstance(o.get("summary"), str):
+        errs.append("summary(str) 필요")
+    for i, f in enumerate(o.get("findings", []) or []):
+        if "claim" not in f:
+            errs.append(f"findings[{i}].claim 필요")
+        for j, c in enumerate(f.get("citations", []) or []):
+            if "id" not in c or "verified" not in c:
+                errs.append(f"findings[{i}].citations[{j}] 에 id·verified 필요")
+    ep = o.get("extra_premium")
+    if ep is not None and not (0 <= float(ep) <= 0.10):
+        errs.append("extra_premium 은 0~0.10")
+    if errs:
+        raise ValueError(f"{agent} 의견 스키마 오류: " + "; ".join(errs))
+
+
+def _resolution_valid(res: dict) -> tuple[bool, str]:
+    if not res.get("basis"):
+        return False, "해소 근거(basis) 없음"
+    cites = res.get("citations") or []
+    bad = [c for c in cites if not c.get("verified")]
+    if bad:
+        return False, f"검증 안 된 인용 {len(bad)}건"
+    return True, ""
+
+
+def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, today: date | None = None) -> Decision:
+    opinions = opinions or {}
+    v = valuation.analyze(b, today, (opinions.get("broker") or {}).get("extra_anchors"))
+    loc = location.analyze(b, p.strategy)
+    dr = document_risk.analyze(b, p, today)
+
+    # REVIEW 해소 처리
+    resolved, rejected = [], []
+    for agent in RESOLVERS:
+        for res in (opinions.get(agent) or {}).get("resolved_findings", []) or []:
+            ok, why = _resolution_valid(res)
+            targets = [f for f in dr.findings if f.code == res.get("code") and f.severity == "REVIEW" and not f.waived_by]
+            if ok and targets:
+                for f in targets:
+                    f.waived_by = f"{agent}: {res['basis']}"
+                resolved.append({"agent": agent, **res})
+            else:
+                rejected.append({"agent": agent, **res, "rejected_because": why or "해당 REVIEW 위험 없음(KILL 은 에이전트가 해소 불가)"})
+
+    # 세무사 agent 의 세율 덮어쓰기: 근거와 '검증된' 인용이 있을 때만 반영
+    tax_applied, tax_rejected = [], []
+    for key, ov in ((opinions.get("tax") or {}).get("cost_overrides") or {}).items():
+        ok, why = _resolution_valid(ov)
+        if key in TAX_OVERRIDES and ok and ov.get("citations") and isinstance(ov.get("value"), (int, float)):
+            p = replace(p, extras={**p.extras, key: float(ov["value"]), f"{key}_basis": f"세무사 agent: {ov['basis']}"})
+            tax_applied.append({"key": key, **ov})
+        else:
+            tax_rejected.append({"agent": "tax", "code": key, **ov,
+                                 "rejected_because": why or "인용 없음/허용되지 않는 키/숫자 아님"})
+    rejected += tax_rejected
+
+    extra = float((opinions.get("risk_manager") or {}).get("extra_premium") or 0.0)
+    bc = funding.solve(b, p, v, dr, extra_premium=extra)
+
+    reasons: list[str] = []
+    kills = dr.by_severity("KILL")
+    reviews = dr.by_severity("REVIEW")
+    stops = [a for a, o in opinions.items() if (o or {}).get("verdict") == "STOP"]
+    if kills:
+        verdict = "패스"
+        reasons += [f"[KILL] {f.title}: {f.detail}" for f in kills]
+    elif stops:
+        verdict = "패스"
+        reasons += [f"[STOP] {a}: {opinions[a].get('summary', '')}" for a in stops]
+    elif not bc.feasible:
+        verdict = "패스"
+        reasons += [f"[자금/수익] {r}" for r in bc.reasons]
+    elif loc.score is not None and loc.score < p.min_location_score:
+        verdict = "패스"
+        reasons.append(f"[입지] 점수 {loc.score:.1f} < 하한 {p.min_location_score}")
+    elif reviews:
+        verdict = "조건부"
+        reasons += [f"[REVIEW] {f.title}: {f.detail}" for f in reviews]
+    else:
+        verdict = "입찰"
+        reasons.append(f"모든 gate 통과. 입찰상한 {bc.ceiling:,}원({bc.binding} 제약)")
+
+    if p.strategy == "단기매도" and verdict == "입찰" and "gain_tax_rate" not in p.extras:
+        verdict = "조건부"
+        reasons.append("단기매도 전략인데 양도세가 반영되지 않았습니다(세무사 agent 검증 필요)")
+    missing_agents = [a for a in AGENTS if a not in opinions]
+    if missing_agents and verdict == "입찰":
+        verdict = "조건부"
+        reasons.append(f"에이전트 의견 누락: {', '.join(missing_agents)}")
+
+    checks: list[str] = []
+    for f in dr.findings:
+        if f.severity in ("KILL", "REVIEW", "WARN") and not f.waived_by:
+            checks += f.checks
+    for o in opinions.values():
+        checks += (o or {}).get("required_checks", []) or []
+    checks = list(dict.fromkeys(checks))
+
+    return Decision(
+        verdict=verdict,
+        reasons=reasons,
+        ceiling=bc.to_dict(),
+        valuation=v.to_dict(),
+        location=loc.to_dict(),
+        document_risk=dr.to_dict(),
+        opinions=opinions,
+        open_checks=checks,
+        resolved=resolved + [{"agent": "tax", "code": t["key"], "basis": t.get("basis")} for t in tax_applied],
+        rejected_resolutions=rejected,
+        meta={
+            "case_no": b.case_no,
+            "court": b.case.get("court"),
+            "item_no": b.case.get("item_no"),
+            "address": b.case.get("address"),
+            "sale_date": b.case.get("sale_date"),
+            "data_as_of": b.as_of.isoformat() if b.as_of else None,
+            "decided_on": (today or date.today()).isoformat(),
+            "estimate_range": b.get("estimate_bid", "expected_range"),
+            "sale_probability_pct": b.get("estimate_bid", "this_round_sale_probability.probability_pct"),
+            "detail_url": b.get("get_case", "detail_url"),
+            "profile": {k: v for k, v in p.__dict__.items() if k != "extras"},
+        },
+    )

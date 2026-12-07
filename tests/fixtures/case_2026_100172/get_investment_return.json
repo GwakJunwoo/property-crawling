@@ -1,0 +1,67 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:37",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002102026013010017211?from=ai_mcp",
+ "state": "ready",
+ "case": {
+  "case_no": "2026타경100172",
+  "court": "서울중앙지방법원",
+  "item_no": 1,
+  "address": "서울특별시 관악구 신림동 1421-1 신림큐브 5층507호",
+  "property_type": "아파트",
+  "appraisal_price": 136000000,
+  "min_bid_price": 69632000,
+  "sale_date": "2026-12-15",
+  "status": "진행 중"
+ },
+ "bid_used": {
+  "value": 69632000,
+  "source": "지금 최저가"
+ },
+ "market_value": 136000000,
+ "costs": [
+  {
+   "item": "취득세",
+   "won": 765952,
+   "note": "1주택 기준"
+  },
+  {
+   "item": "명도비",
+   "won": 466560
+  },
+  {
+   "item": "미납관리비",
+   "won": 194400
+  },
+  {
+   "item": "인수보증금",
+   "won": 0
+  },
+  {
+   "item": "기타",
+   "won": 0
+  }
+ ],
+ "cost_total": 1426912,
+ "total_investment": 71058912,
+ "expected_profit": 64941088,
+ "yield_pct": 91.4,
+ "break_even_bid": 133866508,
+ "confidence": "low",
+ "funding": {
+  "bid_deposit": 6963200,
+  "loan_amount": 41779200,
+  "needed_after_winning": 20889600,
+  "own_money_needed": 29279712
+ },
+ "rental_scenario": {
+  "loan_ratio_pct": 60,
+  "loan_rate_pct": 4.5,
+  "rent_deposit": 13600000,
+  "monthly_rent": 561000
+ },
+ "market_note": "시세 데이터가 어려워 감정가(법원 감정평가액)를 시장가치 기준으로 사용했습니다"
+}

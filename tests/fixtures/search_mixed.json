@@ -1,0 +1,62 @@
+{
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:36",
+ "ok": true,
+ "items": [
+  {
+   "case_no": "2024타경61871",
+   "court": "고양지원",
+   "item_no": 1,
+   "property_type": "다세대주택",
+   "appraisal_price": 312000000,
+   "min_bid_price": 1481000,
+   "fail_count": 15,
+   "rights_badge": "위험",
+   "risk_flags": [
+    "대항력 있는 임차인의 보증금 중 280,000,000원을 낙찰자가 떠안음(최저가에 낙찰될 때 · 경매레이더 판정)",
+    "재매각(이전 매수인 대금 미납)",
+    "선순위 전세권 — 낙찰자가 떠안음 (경매레이더 명세서 판정)"
+   ]
+  },
+  {
+   "case_no": "2024타경84034",
+   "court": "고양지원",
+   "item_no": 1,
+   "property_type": "다세대주택",
+   "appraisal_price": 300000000,
+   "min_bid_price": 2035000,
+   "fail_count": 14,
+   "rights_badge": "위험",
+   "risk_flags": [
+    "대항력 있는 임차인의 보증금 중 242,424,690원을 낙찰자가 떠안음(최저가에 낙찰될 때 · 경매레이더 판정)",
+    "임차권등기 있음 — 조건에 따라 낙찰자가 떠안을 수 있음 (경매레이더 명세서 판정)"
+   ]
+  },
+  {
+   "case_no": "2023타경2977",
+   "court": "수원지방법원",
+   "item_no": 1,
+   "property_type": "다세대주택",
+   "appraisal_price": 238000000,
+   "min_bid_price": 3294000,
+   "fail_count": 18,
+   "rights_badge": "위험",
+   "risk_flags": [
+    "임차인 대항력 판별 불가",
+    "재매각(이전 매수인 대금 미납)",
+    "특별매각조건 있음 — 명세서에 주의할 기재 있음 (경매레이더 명세서 판정)"
+   ]
+  },
+  {
+   "case_no": "2026타경5653",
+   "court": "서울남부지방법원",
+   "item_no": 1,
+   "property_type": "아파트",
+   "appraisal_price": 95000000,
+   "min_bid_price": 60800000,
+   "fail_count": 2,
+   "rights_badge": "안전",
+   "risk_flags": []
+  }
+ ]
+}
