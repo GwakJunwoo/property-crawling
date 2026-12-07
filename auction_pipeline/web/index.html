@@ -79,6 +79,7 @@ svg text{font-family:inherit}
 <header>
   <h1>경매 추천 매물 지도</h1>
   <div class="legend"><span><i class="dot" style="background:var(--go)"></i>입찰</span><span><i class="dot" style="background:var(--cond)"></i>조건부</span><span><i class="dot" style="background:var(--pass)"></i>패스</span></div>
+  <label style="font-size:13px">필요현금 구간 <select id="tierSel" onchange="TIER=this.value;applyTier()"></select></label>
   <div class="src">출처: 경매레이더 · 국토부 실거래 · 자체 분석 — 예상낙찰가는 경매레이더 예상 범위 그대로, 입찰상한은 내 조건 역산값</div>
 </header>
 <main>
@@ -98,15 +99,35 @@ const won = x => x == null ? "-" : Number(x).toLocaleString("ko-KR") + "원";
 const man = x => x == null ? "-" : (x >= 1e8 ? (x / 1e8).toFixed(2).replace(/\.?0+$/, "") + "억" : Math.round(x / 1e4).toLocaleString("ko-KR") + "만");
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 
+// ---------------------------------------------------------------- 필요현금 구간 필터
+let TIER = "";
+const TIERS = [...new Set(CASES.map(c => c.cash_tier || "미정"))];
+const tierOk = c => !TIER || (c.cash_tier || "미정") === TIER;
+function initTier() {
+  const sel = document.getElementById("tierSel");
+  sel.innerHTML = `<option value="">전체 (${CASES.length})</option>` +
+    TIERS.map(t => `<option value="${esc(t)}">${esc(t)} (${CASES.filter(c => (c.cash_tier || "미정") === t).length})</option>`).join("");
+}
+function applyTier() {
+  renderList();
+  Object.entries(markers).forEach(([i, m]) => { const on = tierOk(CASES[i]); if (m.setOpacity) m.setOpacity(on ? 1 : 0); else if (m.setVisible) m.setVisible(on); });
+}
+
 // ---------------------------------------------------------------- 목록
 function renderList() {
-  document.getElementById("list").innerHTML = CASES.map((c, i) => `
+  let last = null;
+  document.getElementById("list").innerHTML = CASES.map((c, i) => [c, i]).filter(([c]) => tierOk(c)).map(([c, i]) => {
+    const t = c.cash_tier || "미정";
+    const head = t !== last ? `<div class="n" style="padding:8px 10px;background:#eef2f7;font-weight:600">필요현금 ${esc(t)}</div>` : "";
+    last = t;
+    return head + `
     <div class="item" data-i="${i}" onclick="select(${i}, true)">
       <div class="t"><span class="badge b-${esc(c.verdict)}">${esc(c.verdict)}</span> ${esc(c.court)} ${esc(c.case_no)}</div>
       <div class="a">${esc(c.address)}</div>
       <div class="n">${esc(c.ptype || "")} · 매각 ${esc(c.sale_date)} · 최저 ${man(c.min_bid)} · <b>상한 ${c.feasible ? man(c.ceiling) + (c.verdict === "패스" ? "(참고)" : "") : "불가"}</b></div>
+      <div class="n">필요현금(최저가) ${man(c.need_cash)}${c.after_tax_profit != null ? " · 상한 세후이익 " + man(c.after_tax_profit) : ""}</div>
       <div class="n" style="color:#6b7480">예상 ${esc((c.range || {}).text || "-")}${c.geo ? "" : " · 좌표 찾는 중"}</div>
-    </div>`).join("") || '<div class="empty" style="padding:20px">runs/*/decision.json 이 없습니다.</div>';
+    </div>`; }).join("") || '<div class="empty" style="padding:20px">runs/*/decision.json 이 없습니다.</div>';
 }
 
 // ---------------------------------------------------------------- 호버 카드
@@ -214,6 +235,7 @@ function panel(c) {
   <div class="kv">
     <div>내 입찰상한(세후)</div><div class="big">${c.feasible ? won(c.ceiling) : "계산 불가"}</div>
     <div>세후 이익·출구</div><div>${c.feasible ? won(c.after_tax_profit) + " · " + esc(c.best_exit || "-") : "-"} <span class="note">최소 세후 이익 기준 ${won(c.min_after_tax_profit)}</span></div>
+    <div>필요현금 구간</div><div>${esc(c.cash_tier || "-")} <span class="note">최저가 기준 필요현금 ${won(c.need_cash)}</span>${(c.tier_ceilings || []).length ? `<div class="note">${c.tier_ceilings.map(t => `현금 ${man(t.cash)}: 상한 ${t.ceiling ? man(t.ceiling) : "불가"}(${esc(t.binding || "-")})`).join(" · ")}</div>` : ""}</div>
     <div>대출 가정</div><div class="note">${esc(c.loan_basis || "-")}</div>
     <div>제약</div><div>${esc(c.binding || (c.ceiling_reasons || []).join(" / "))}</div>
     <div>경매레이더 예상</div><div>${esc((c.range || {}).text || "-")} <span class="note">— 예상이며 낙찰가를 보장하지 않음</span></div>
@@ -353,6 +375,7 @@ async function geocodeMissing() {
 }
 
 function start() {
+  initTier();
   renderList();
   try { MAPI.init(); } catch (e) { document.getElementById("map").innerHTML = '<div class="empty">지도 라이브러리를 불러오지 못했습니다(인터넷 연결·키 확인). 목록과 패널은 쓸 수 있습니다.</div>'; MAP = null; }
   if (MAP) { CASES.forEach((c, i) => c.geo && MAPI.add(i, c)); MAPI.fit(); geocodeMissing(); }

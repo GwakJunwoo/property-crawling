@@ -74,7 +74,7 @@ def build(d: dict, raw_status_relation: list[str] | None = None, loan_rate: floa
     fair = val.get("fair_value") or 0
     profit = at.get("profit")
     prof = (d.get("meta") or {}).get("profile") or {}
-    cash_cap = prof.get("cash_stretch") or prof.get("cash_available") or 0
+    cash_cap = c.get("tier_cash") or prof.get("cash_stretch") or prof.get("cash_available") or 0
     own0 = at.get("own_cash")
     if own0 is None:
         own0 = next((x.get("own_cash_at_min_bid") for x in c.get("rights_scenarios") or [] if x.get("scenario") == "base"), None) or 0

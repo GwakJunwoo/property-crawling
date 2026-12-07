@@ -144,6 +144,9 @@ def render(d: dict) -> str:
         L.append(f"- **내 입찰상한(세후): {_won(c['ceiling'])}** (제약: {c['binding_constraint']}, 최소 세후 이익 {_won(c.get('min_after_tax_profit'))}, "
                  f"요구수익률 {c['required_return']:.1%} = 목표 + 리스크 프리미엄 {c['risk_premium']:.1%})")
         L.append(f"- 범위 대비: {c['vs_estimate'].get('text')}")
+        if c.get("need_cash_at_min_bid") is not None:
+            tc = " · ".join(f"현금 {_won(t['cash'])}: 상한 {_won(t['ceiling'])}({t.get('binding') or '-'})" for t in c.get("tier_ceilings") or [])
+            L.append(f"- 필요현금 구간: **{c.get('cash_tier')}** (최저가 기준 필요현금 {_won(c['need_cash_at_min_bid'])})" + (f" — {tc}" if tc else ""))
         a = c["at_ceiling"]
         L.append(f"- 상한에서: 총투자 {_won(a['total_investment'])}, 대출 {_won(a['loan'])}, 필요현금 {_won(a['own_cash'])}, 처분가치 {_won(a['exit_value'])}, "
                  f"세후 이익 {_won(a['profit'])} ({a['return']:.1%}, 최선 출구 '{a.get('best_exit')}') · 단기매도 세전 {_won(a.get('pre_tax_profit_short'))}")

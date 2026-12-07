@@ -312,7 +312,7 @@ def solve(b: CaseBundle, p: InvestorProfile, v: Valuation, dr: DocumentRisk,
         bc.rights_scenarios = rights_scenarios(b, p, v, rights, getattr(dr, "liquidity", None))
     if with_sensitivity:
         grid = []
-        for cash in sorted({p.cash_available, 20_000_000, 30_000_000, 50_000_000}):
+        for cash in sorted({p.cash_available, *(p.tier_bounds() or (20_000_000, 30_000_000, 50_000_000))}):
             for ltv in (0.4, 0.5, 0.6, 0.7, 0.8):
                 r = _solve(b, replace(p, cash_available=cash, loan_ltv=ltv), v, dr, extra_premium, rights)
                 grid.append({"cash": cash, "ltv": ltv, "ceiling": r.ceiling, "binding": r.binding,

@@ -347,3 +347,27 @@ def test_liquidity_gate_kills_stale_building_for_short_term(bundle):
     assert d.liquidity["gate"] == "KILL" and d.liquidity["months_since_same_building_trade"] >= 48
     d2 = decide(b, InvestorProfile(cash_available=10**10, strategy="임대"), {}, TODAY)
     assert not any(f["code"] == "LIQUIDITY_STALE" and f["severity"] == "KILL" for f in d2.document_risk["findings"])
+
+
+def test_cash_tiers_label_and_ceiling_per_tier():
+    """필요현금 구간(5천/1억/1.5억/2억): 최저가 기준 필요현금으로 구간을 매기고, 구간 상한별 입찰상한을 낸다."""
+    from pathlib import Path
+    from dataclasses import replace
+    b = CaseBundle.load(Path(__file__).parent / "fixtures" / "case_2026_501442")
+    tiers = [50_000_000, 100_000_000, 150_000_000, 200_000_000]
+    p = InvestorProfile(cash_available=20_000_000, cash_tiers=tiers, loan_ltv=0.6, holding_months=6,
+                        target_return=0.0, strategy="단기매도")
+    assert p.tier_label(30_000_000) == "5천만 이하" and p.tier_label(120_000_000) == "1억~1.5억"
+    assert p.tier_label(250_000_000) == "2억 초과" and p.cash_limit() == 200_000_000
+    d = decide(b, p, {}, TODAY)
+    c = d.ceiling
+    need = c["need_cash_at_min_bid"]
+    assert need and c["cash_tier"] == p.tier_label(need) and c["tier_cash"] >= need
+    assert c["tier_ceilings"][0]["cash"] == c["tier_cash"]
+    cs = [t["ceiling"] for t in c["tier_ceilings"] if t["ceiling"]]
+    assert cs == sorted(cs)                     # 현금이 늘면 상한은 줄지 않는다
+    assert any(r.startswith("[현금 구간]") for r in d.reasons)
+    assert not any(r.startswith("[현금 추가 필요]") for r in d.reasons)
+    # 구간이 없으면 기존 2단계 동작 그대로
+    d0 = decide(b, replace(p, cash_tiers=None, cash_stretch=40_000_000), {}, TODAY)
+    assert d0.ceiling["cash_tier"] == "확장"

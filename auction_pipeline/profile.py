@@ -16,6 +16,9 @@ class InvestorProfile:
     # 자금
     cash_available: int = 50_000_000          # 입찰·잔금·비용에 쓸 수 있는 현금(원). 1차 필터(기본) 기준
     cash_stretch: int | None = None           # 고려대상 최대 필요현금(원). 기본~이 값 사이는 패스 대신 '현금 추가 필요' 플래그
+    # 필요현금 구간(사용자 요청 2026-12-07): 구간 상한 목록(원, 오름차순). 설정하면 2단계(기본/확장) 대신
+    # 최저가 기준 필요현금으로 구간을 매기고, 그 구간 상한을 현금 제약으로 상한을 낸다. 예: [5천만, 1억, 1.5억, 2억]
+    cash_tiers: list[int] | None = None
     loan_ltv: float = 0.40                    # 경락잔금대출 가정 LTV(낙찰가 기준). 규제지역 여부로 달라짐
     loan_cap: int | None = None               # 대출 절대 한도(원). None=제한 없음
     loan_rate: float = 0.05                   # 연 이자율 가정
@@ -52,6 +55,26 @@ class InvestorProfile:
 
     extras: dict = field(default_factory=dict)
 
+    def tier_bounds(self) -> list[int]:
+        return sorted(int(x) for x in (self.cash_tiers or []) if x)
+
+    def cash_limit(self) -> int:
+        """고려하는 최대 필요현금: 구간이 있으면 마지막 구간 상한, 없으면 max(기본, 확장)."""
+        t = self.tier_bounds()
+        return t[-1] if t else max(self.cash_available, self.cash_stretch or 0)
+
+    def tier_label(self, need: int | None) -> str:
+        """필요현금 → 구간 이름('5천만 이하', '5천만~1억', ..., '2억 초과')."""
+        t = self.tier_bounds()
+        if need is None or not t:
+            return "미정"
+        lo = 0
+        for u in t:
+            if need <= u:
+                return f"{_won(u)} 이하" if lo == 0 else f"{_won(lo)}~{_won(u)}"
+            lo = u
+        return f"{_won(t[-1])} 초과"
+
     @classmethod
     def load(cls, path: str | Path | None) -> "InvestorProfile":
         if path is None or not Path(path).exists():
@@ -61,3 +84,13 @@ class InvestorProfile:
         kw = {k: v for k, v in data.items() if k in known}
         kw["extras"] = {k: v for k, v in data.items() if k not in known}
         return cls(**kw)
+
+
+def _won(x: int) -> str:
+    """50_000_000 → '5천만', 100_000_000 → '1억', 150_000_000 → '1.5억'."""
+    if x >= 100_000_000:
+        v = x / 100_000_000
+        return f"{v:g}억"
+    if x >= 10_000_000:
+        return f"{x // 10_000_000}천만"
+    return f"{x // 10_000:,}만"

@@ -372,7 +372,7 @@ def analyze(b: CaseBundle, profile: InvestorProfile | None = None, today: date |
                 f"권리분석 재계산 인수액 {base_amt:,}원 (경매레이더 {bsc['base'].get('radar_amount', 0):,}원, "
                 f"한도 {profile.max_assumed_burden:,}원)")
         uf = bsc.get("undertaking_fails")
-        limit = max(profile.cash_available, profile.cash_stretch or 0)   # 꼬리 계열은 같은 한도(고려 현금 한도)로 본다
+        limit = profile.cash_limit()   # 꼬리 계열은 같은 한도(고려 현금 한도)로 본다
         if uf:
             extra = uf["amount"] - base_amt
             if extra > limit:

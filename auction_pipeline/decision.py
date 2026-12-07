@@ -217,7 +217,32 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
     # 2단계 현금 기준: 기본(cash_available)에서 현금만 부족하고 확장(cash_stretch) 안이면 확장 기준으로 상한을 낸다
     cash_tier, cash_note = "기본", None
     min_bid = b.case.get("min_bid_price") or 0
-    if not bc.feasible and p.cash_stretch and p.cash_stretch > p.cash_available:
+    tiers = p.tier_bounds()
+    need_cash, tier_cash, tier_label, tier_ceilings = None, None, None, []
+    if tiers:
+        # 필요현금 구간: 최저가 기준 필요현금이 들어가는 가장 낮은 구간 상한을 현금 제약으로 상한을 낸다
+        top = funding.solve(b, replace(p, cash_available=tiers[-1]), v, dr, extra_premium=extra, rights=ra,
+                            with_sensitivity=False)
+        if top.cost_model and min_bid:
+            need_cash = top.cost_model.own_cash(min_bid)
+        tier_label = p.tier_label(need_cash)
+        tier_cash = next((u for u in tiers if need_cash is not None and need_cash <= u), None)
+        if tier_cash is not None:
+            bc = funding.solve(b, replace(p, cash_available=tier_cash), v, dr, extra_premium=extra, rights=ra)
+            for u in tiers:
+                if u < tier_cash:
+                    continue
+                r = bc if u == tier_cash else funding.solve(b, replace(p, cash_available=u), v, dr, extra_premium=extra,
+                                                            rights=ra, with_sensitivity=False)
+                tier_ceilings.append({"cash": u, "label": p.tier_label(u), "ceiling": r.ceiling, "binding": r.binding})
+        else:
+            bc = top
+        # 구간은 '필요현금'으로만 매긴다(수익 기준 미달로 상한이 없어도 구간은 유지, 마지막 구간을 넘을 때만 '…초과')
+        cash_tier = tier_label
+        if need_cash is not None:
+            cash_note = (f"필요현금 구간 '{tier_label}': 최저가 기준 필요현금 {need_cash:,}원"
+                         + (f", 상한은 구간 상한 {tier_cash:,}원 기준" if tier_cash else ""))
+    elif not bc.feasible and p.cash_stretch and p.cash_stretch > p.cash_available:
         bc2 = funding.solve(b, replace(p, cash_available=p.cash_stretch), v, dr, extra_premium=extra, rights=ra)
         if bc2.feasible:
             need = bc2.cost_model.own_cash(min_bid) if bc2.cost_model else None
@@ -230,7 +255,7 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
     elif not bc.feasible:
         cash_tier = "초과"
     stretch_ref = None
-    if bc.feasible and cash_tier == "기본" and bc.binding == "가용현금" and p.cash_stretch and p.cash_stretch > p.cash_available:
+    if not tiers and bc.feasible and cash_tier == "기본" and bc.binding == "가용현금" and p.cash_stretch and p.cash_stretch > p.cash_available:
         bs = funding.solve(b, replace(p, cash_available=p.cash_stretch), v, dr, extra_premium=extra, rights=ra,
                            with_sensitivity=False)
         if bs.feasible:
@@ -239,6 +264,9 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
     ceiling = bc.to_dict()
     ceiling["cash_tier"] = cash_tier
     ceiling["cash_note"] = cash_note
+    ceiling["need_cash_at_min_bid"] = need_cash
+    ceiling["tier_cash"] = tier_cash if tiers else (p.cash_stretch if cash_tier == "확장" else p.cash_available)
+    ceiling["tier_ceilings"] = tier_ceilings   # 위 구간들의 현금 상한별 입찰상한(현금을 더 넣으면 상한이 얼마나 오르나)
     ceiling["stretch_ceiling"] = stretch_ref  # 기본 현금으로 상한이 묶일 때, 고려대상 현금 기준 참고 상한
     ceiling["tax_path"] = _tax_path(b, p, v, dr, extra, ra, bc)
 
@@ -268,7 +296,7 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
         reasons.append(f"모든 gate 통과. 입찰상한 {bc.ceiling:,}원({bc.binding} 제약)")
 
     if cash_note:
-        reasons.append(f"[현금 추가 필요] {cash_note}")
+        reasons.append(f"[현금 구간] {cash_note}" if tiers else f"[현금 추가 필요] {cash_note}")
     bx = (bc.at_ceiling or {}).get("best_exit")
     if bc.feasible and bx:
         reasons.append(f"[출구] 상한 {bc.ceiling:,}원에서 세후 최선은 '{bx}'(세후 이익 {bc.at_ceiling['profit']:,}원, "
