@@ -210,10 +210,23 @@ def analyze(b: CaseBundle, profile: InvestorProfile | None = None, today: date |
                     hit("REGISTRY_ASSUMED_RIGHT", f"{e.get('date')} {e.get('right')} {e.get('amount_won') or ''}", [ev])
             elif not mark:
                 hit("REGISTRY_UNMARKED", f"{e.get('date')} {e.get('right')} — 표시 없음", [ev])
-    for i, o in enumerate(b.get("get_registry_summary", "owners", []) or []):
-        share = o.get("share") or ""
-        if share and share != "단독소유" and not any(h.code == "SHARE_SALE" for h in hits):
-            hit("SHARE_SALE", f"소유 지분: {share}", [Evidence("get_registry_summary", f"owners.{i}.share", share)])
+    owners = b.get("get_registry_summary", "owners", []) or []
+    fracs = []
+    for o in owners:
+        m_ = re.match(r"\s*(\d+)\s*분의\s*(\d+)", o.get("share") or "")
+        fracs.append(int(m_.group(2)) / int(m_.group(1)) if m_ else None)
+    flags_txt = " ".join(str(x) for x in (b.get("get_case", "risk_flags", []) or []))
+    whole = (len(owners) > 1 and all(f is not None for f in fracs) and abs(sum(fracs) - 1) < 1e-6
+             and "지분" not in flags_txt and "지분" not in (b.case.get("property_type") or ""))
+    if whole:
+        hit("CO_OWNED_WHOLE_SALE", f"공유자 {len(owners)}명 지분 합계 1(" + ", ".join(o.get("share") for o in owners)
+            + ") — 경매레이더 지분매각 표시 없음 → 전체 일괄매각으로 추정",
+            [Evidence("get_registry_summary", "owners", [o.get("share") for o in owners])])
+    else:
+        for i, o in enumerate(owners):
+            share = o.get("share") or ""
+            if share and share != "단독소유" and not any(h.code == "SHARE_SALE" for h in hits):
+                hit("SHARE_SALE", f"소유 지분: {share}", [Evidence("get_registry_summary", f"owners.{i}.share", share)])
 
     # ---- 안전점검
     chk = b.get("get_safety_check", "checks", {}) or {}

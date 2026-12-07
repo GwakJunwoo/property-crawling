@@ -13,6 +13,8 @@
 """
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -102,6 +104,14 @@ def load_eviction_rules(path: Path = EVICTION_RULES) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
+def _deposit(t: dict) -> int | None:
+    """보증금: deposit 이 없으면 deposit_text('1차:50,000,000 2차:60,000,000 …')의 마지막(최종) 금액."""
+    if t.get("deposit"):
+        return t["deposit"]
+    nums = [int(x.replace(",", "")) for x in re.findall(r"\d[\d,]{4,}", t.get("deposit_text") or "")]
+    return nums[-1] if nums else None
+
+
 def analyze(b: CaseBundle, rules: dict | None = None) -> RightsAnalysis:
     rules = rules or load_eviction_rules()
     issues: list[dict] = []
@@ -188,7 +198,7 @@ def analyze(b: CaseBundle, rules: dict | None = None) -> RightsAnalysis:
         if cls == "대항력_확약해소" and t.get("registered_right"):
             note = "임차권등기 후 퇴거했을 수 있음 — 실제 점유자 확인 필요"
         occupants.append(Occupant(t.get("name", "?"), cls, c["label"], t.get("opposable"), ours_op,
-                                  t.get("move_in_date"), t.get("deposit"), c["inducement_order"], c["leverage"],
+                                  t.get("move_in_date"), _deposit(t), c["inducement_order"], c["leverage"],
                                   c["difficulty"], list(c["months"]), note))
     occ_text = (b.get("get_safety_check", "checks.occupancy.result") or "") + " " + " ".join(
         str(s.get("relation", "")) for s in survey)
@@ -225,7 +235,7 @@ def analyze(b: CaseBundle, rules: dict | None = None) -> RightsAnalysis:
     base = max(b.get("get_tenant_burden", "assumed_amount.at_min_bid_price") or 0,
                b.get("get_tenant_burden", "assumed_amount.at_appraisal_price") or 0)
     waived = sum((t.get("waived_by_undertaking") or 0) for t in dist.values())
-    opp_deposits = sum((t.get("deposit") or 0) for t in b.get("get_tenant_burden", "tenants", []) or []
+    opp_deposits = sum((_deposit(t) or 0) for t in b.get("get_tenant_burden", "tenants", []) or []
                        if t.get("opposable") == "있음")
     senior_rights = sum((r.amount or 0) for r in rows if r.our_mark == "인수후보" and "임차권" not in r.right)
     scen = {

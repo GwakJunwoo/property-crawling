@@ -229,6 +229,7 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
             "estimate_range": b.get("estimate_bid", "expected_range"),
             "sale_probability_pct": b.get("estimate_bid", "this_round_sale_probability.probability_pct"),
             "detail_url": b.get("get_case", "detail_url"),
+            "radar_risk_flags": b.get("get_case", "risk_flags", []) or [],
             "profile": {k: v for k, v in p.__dict__.items() if k != "extras"},
             "ptype": classify(b.case.get("property_type")).to_dict(),
         },

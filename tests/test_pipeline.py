@@ -282,3 +282,9 @@ def test_post_bid_scenarios_probabilities_and_score():
     assert 0 < pb["score"] < 100 and pb["grade"]
     from auction_pipeline.report import render
     assert "## 낙찰 이후 시나리오와 난이도 점수" in render(decide(b, p, {}, TODAY).to_dict())
+
+
+def test_deposit_text_parsed_for_tail():
+    from auction_pipeline.analysis.rights import _deposit
+    assert _deposit({"deposit_text": "1차:50,000,000 2차:60,000,000 3차:70,000,000"}) == 70_000_000
+    assert _deposit({"deposit": 5}) == 5 and _deposit({}) is None

@@ -263,6 +263,18 @@ def analyze(b: CaseBundle, today: date | None = None, extra_anchors: list[dict] 
         return Valuation(None, None, None, "없음", None, [], [{"code": "NO_VALUE_DATA", "severity": "REVIEW",
                          "message": "가치 앵커가 하나도 없습니다. get_market_value 를 수집하세요."}])
 
+    # 경매레이더 추정 시세가 다른 근거들과 크게 어긋나면(예: 대지지분 평당가로 낸 빌라 시세) 가중치를 낮춘다
+    radar = next((a for a in anchors if a.name == "경매레이더 추정 시세"), None)
+    others = [a.value for a in anchors if a is not radar]
+    if radar and others:
+        ref = sorted(others)[len(others) // 2]
+        ratio = radar.value / ref if ref else 1.0
+        if ratio > 1.6 or ratio < 0.6:
+            radar.weight = round(radar.weight * 0.1, 4)
+            radar.note = (radar.note + "; " if radar.note else "") + f"다른 근거 중앙 {ref:,}원의 {ratio:.0%} — 이상치로 보고 가중치 1/10"
+            flags.append({"code": "RADAR_ESTIMATE_OUTLIER", "severity": "WARN",
+                          "message": f"경매레이더 추정 시세 {radar.value:,}원이 다른 근거 중앙 {ref:,}원과 {ratio:.0%}로 어긋나 가중치를 낮췄습니다. 산정 근거(대지지분 단가 등)를 확인하세요."})
+
     vals = [a.value for a in anchors]
     ws = [a.weight for a in anchors]
     center = weighted_quantile(vals, ws, 0.5)

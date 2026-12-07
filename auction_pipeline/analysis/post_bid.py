@@ -48,8 +48,10 @@ def _undertaking_structure(d: dict, codes: set[str]) -> tuple[str, str]:
     successor = bool(pos) and not neg
     if "UNDERTAKING_PARTY_MISMATCH" in codes and successor:
         return "successor_reported", "자료+가정: 확약 제출자≠등기 임차권자이나 변호사 검토에서 보증기관의 승계인 신고 정황 확인(원문 미확인)"
-    if "UNDERTAKING_PARTY_MISMATCH" in codes:
+    if "UNDERTAKING_PARTY_MISMATCH" in codes and not re.search(r"양수인|양도전", spec):
         return "party_mismatch", "자료+가정: 확약 제출자≠등기 임차권자, 승계 신고 미확인"
+    if re.search(r"양수인|양도전", spec):
+        return "assignee_stated", "자료+가정: 명세서가 확약 제출자를 '임차권자의 양수인'(보증금 채권을 넘겨받은 자)으로 명시"
     if "신청채권자" in spec:
         return "applicant_unnamed", "자료+가정: 명세서가 확약 제출자를 '신청채권자'로만 적음 — 등기 임차권자 본인인지 미확인"
     return "holder_is_submitter", "자료+가정: 확약 제출자가 등기 임차권자와 같음"
@@ -67,12 +69,16 @@ def build(d: dict, raw_status_relation: list[str] | None = None, loan_rate: floa
     val = d.get("valuation") or {}
     loc = (d.get("location") or {}).get("score")
     bid = at.get("bid") or min_bid
-    loan = at.get("loan") or 0
+    prof0 = (d.get("meta") or {}).get("profile") or {}
+    loan = at.get("loan") or int((min_bid or 0) * (prof0.get("loan_ltv") or 0.6))
     fair = val.get("fair_value") or 0
     profit = at.get("profit")
     prof = (d.get("meta") or {}).get("profile") or {}
     cash_cap = prof.get("cash_stretch") or prof.get("cash_available") or 0
-    room = cash_cap - (at.get("own_cash") or 0)   # 상한에서 낙찰 후 남는 현금 여유(고려대상 한도 기준)
+    own0 = at.get("own_cash")
+    if own0 is None:
+        own0 = next((x.get("own_cash_at_min_bid") for x in c.get("rights_scenarios") or [] if x.get("scenario") == "base"), None) or 0
+    room = cash_cap - own0   # 상한에서 낙찰 후 남는 현금 여유(고려대상 한도 기준)
     stages: list[dict] = []
 
     def stage(key, probs, basis, extra):
@@ -81,7 +87,7 @@ def build(d: dict, raw_status_relation: list[str] | None = None, loan_rate: floa
         for k, p in probs.items():
             b = st["branches"][k]
             e = extra.get(k, {})
-            br.append({"key": k, "name": b["name"], "p": p, "difficulty": e.get("difficulty", b["difficulty"]), "steps": b["steps"],
+            br.append({"key": k, "name": e.get("name") or b["name"], "p": p, "difficulty": e.get("difficulty", b["difficulty"]), "steps": b["steps"],
                        "basis": e.get("basis") or basis.get(k) or basis.get("_"), "months": e.get("months"),
                        "cost": e.get("cost"), "note": e.get("note")})
         score = round(sum(x["p"] * x["difficulty"] for x in br), 1)
@@ -104,7 +110,7 @@ def build(d: dict, raw_status_relation: list[str] | None = None, loan_rate: floa
     short = round(loan * (1 / 3 if regulated else 0.2))
     stage("잔금", p, {"_": " / ".join(why)},
           {"loan_cut": {"cost": short, "difficulty": 80 if short > room else 55, "note": f"대출 {loan:,}원 중 약 {short:,}원 감액 가정(규제 60%→40% 또는 20% 감액)"
-                        + (f" → 필요현금 {at.get('own_cash', 0) + short:,}원" if at.get("own_cash") is not None else "")
+                        + f" → 필요현금 {own0 + short:,}원"
                         + (" — 남는 현금 여유보다 커서 잔금 미납(보증금 몰수) 위험, 난이도 80" if short > room else "")},
            "void": {"cost": 0, "note": "보증금 반환, 기회비용만"}})
 
@@ -112,7 +118,15 @@ def build(d: dict, raw_status_relation: list[str] | None = None, loan_rate: floa
     struct, sbasis = _undertaking_structure(d, codes)
     pf = S["권리"]["fail_p_by_structure"][struct]
     tail_p = round(pf * S["권리"]["tail_share_of_fail"], 4)
-    delay = S["권리"]["delay_p"] if struct != "no_undertaking_needed" else 0.0
+    open_issues = sorted(codes & {"CO_OWNED_WHOLE_SALE", "SPEC_REMARK_UNKNOWN", "RIGHT_MARK_DISAGREE", "BASELINE_MISMATCH", "BASELINE_UNKNOWN"})
+    radar_warn = any("명세서에 주의할 기재" in str(x) for x in (d.get("meta") or {}).get("radar_risk_flags", []) or [])
+    if struct != "no_undertaking_needed":
+        delay = S["권리"]["delay_p"]
+    elif open_issues or radar_warn:
+        delay = 0.10
+        sbasis += "; 미해소 쟁점(" + ", ".join(open_issues + (["경매레이더 '명세서 주의 기재' 원문 미확인"] if radar_warn else [])) + ") → 정리 지연 10%(가정)"
+    else:
+        delay = 0.0
     pr = _norm({"valid": 1 - pf - delay, "delay": delay, "fail": pf - tail_p, "tail": tail_p})
     uf = (bs.get("undertaking_fails") or {}).get("amount") or 0
     tl = (bs.get("tail") or {}).get("amount") or 0
@@ -130,7 +144,11 @@ def build(d: dict, raw_status_relation: list[str] | None = None, loan_rate: floa
     occ = rights.get("occupants") or []
     rel = raw_status_relation or []
     lease_reg = any(o.get("cls") == "대항력_확약해소" for o in occ)
-    if any("임차인" in r for r in rel):
+    if rel and all("점유자 없음" in r or r.strip() == "없음" for r in rel):
+        base, b = S["명도"]["base_p_vacant_survey"], "자료: 현황조사 '점유자 없음'"
+    elif any("소유자" in r or "채무자" in r for r in rel):
+        base, b = S["명도"]["base_p_owner"], "자료: 현황조사 채무자(소유자) 점유 — 인도명령 대상"
+    elif any("임차인" in r for r in rel):
         base, b = S["명도"]["base_p_tenant_present"], "자료: 현황조사상 임차인 점유"
     elif lease_reg:
         base, b = S["명도"]["base_p_unknown_with_lease_reg"], "자료+가정: 점유 미상 + 임차권등기(보증금 대위 후 퇴거 사례가 많다는 가정)"
@@ -179,10 +197,14 @@ def build(d: dict, raw_status_relation: list[str] | None = None, loan_rate: floa
             h = months[mk] + sm[sk]
             ph["lt1y" if h < 12 else "lt2y" if h < 24 else "ge2y"] += mp * sp
     ph = _norm(ph)
-    rate = {"lt1y": 0.77, "lt2y": 0.66, "ge2y": None}
-    stage("세금", ph, {"_": "자료+가정: 보유기간 = 명도 개월 + 매도 개월 분포로 계산(세율은 미검증 참고값)"},
+    tp = c.get("tax_path") or {}
+    housing = tp.get("housing_for_tax", True) is not False
+    rate = {"lt1y": 0.77, "lt2y": 0.66, "ge2y": None} if housing else {"lt1y": 0.55, "lt2y": 0.44, "ge2y": None}
+    stage("세금", ph, {"_": "자료+가정: 보유기간 = 명도 개월 + 매도 개월 분포로 계산(세율은 미검증 참고값"
+                        + ("" if housing else ", 비주택 경로: 1년 미만 50%·2년 미만 40% + 지방소득세") + ")"},
           {k: {"cost": round(max(profit or 0, 0) * rate[k]) if rate[k] is not None and profit is not None else None,
-               "note": (f"상한 기준 세전 이익 {profit:,}원 × {rate[k]:.0%}" if rate[k] is not None and profit is not None else "일반세율·비과세 요건 별도 확인")}
+               "name": None if housing else {"lt1y": "1년 안에 매도 → 양도세 약 55%(비주택)", "lt2y": "1~2년 사이 매도 → 약 44%(비주택)", "ge2y": "2년 이상 → 기본세율"}[k],
+               "note": (f"상한 기준 세전 이익 {profit:,}원 × {rate[k]:.0%}(필요경비 불인정분이 있으면 세금이 더 큼)" if rate[k] is not None and profit is not None else "일반세율·비과세 요건 별도 확인")}
            for k in ph})
 
     total = round(sum(s["score"] * s["weight"] for s in stages), 1)
