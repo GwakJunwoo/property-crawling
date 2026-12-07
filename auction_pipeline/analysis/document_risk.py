@@ -56,6 +56,7 @@ class Finding:
 @dataclass
 class DocumentRisk:
     findings: list[Finding]
+    liquidity: dict | None = None   # 판정에 쓴 환금성 결과(같은 계산을 화면에도 그대로 쓴다)
 
     @property
     def worst(self) -> str:
@@ -328,6 +329,7 @@ def analyze(b: CaseBundle, profile: InvestorProfile | None = None, today: date |
                 hit("UNDERTAKING_PARTY_MISMATCH", f"확약 제출: {m.group(1)} / 등기 임차권자: {', '.join(holders)}",
                     [b.ev("get_court_records", "sale_spec_remarks")])
     # ---- 환금성(유동성) 게이트: 단기매도는 강하게(KILL/REVIEW), 그 외 전략은 한 단계 완화
+    lq = None
     if mode == "full":
         from . import liquidity as liq_mod
         lq = liq_mod.analyze(b, today)
@@ -370,19 +372,31 @@ def analyze(b: CaseBundle, profile: InvestorProfile | None = None, today: date |
                 f"권리분석 재계산 인수액 {base_amt:,}원 (경매레이더 {bsc['base'].get('radar_amount', 0):,}원, "
                 f"한도 {profile.max_assumed_burden:,}원)")
         uf = bsc.get("undertaking_fails")
+        limit = profile.cash_limit()   # 꼬리 계열은 같은 한도(고려 현금 한도)로 본다
         if uf:
             extra = uf["amount"] - base_amt
-            if extra > profile.cash_available:
+            if extra > limit:
                 hit("UNDERTAKING_TAIL_EXCEEDS_CASH",
-                    f"확약 실패 시 추가 인수 {extra:,}원 > 가용현금 {profile.cash_available:,}원")
+                    f"확약 실패 시 추가 인수 {extra:,}원 > 고려 현금 한도 {limit:,}원")
         else:
             # 꼬리(대항력 보증금 전액 + 선순위 등기권리)가 고려 현금 한도를 넘으면, 기본 인수액이 0이어도 그대로 두지 않는다
             tail = (bsc.get("tail") or {}).get("amount") or 0
-            limit = max(profile.cash_available, profile.cash_stretch or 0)
             if tail - base_amt > limit:
                 hit("TAIL_EXCEEDS_CASH",
                     f"꼬리 시나리오 추가 인수 {tail - base_amt:,}원 > 고려 현금 한도 {limit:,}원 "
                     f"(기본 인수 {base_amt:,}원). {bsc['tail']['basis']}")
 
+    # ---- 데이터 출처: 원본 응답 전체가 아니라 일부 필드 전사본이면 표시(리뷰 P1-3)
+    partial = sorted(t for t, r in b.raw.items() if isinstance(r, dict) and "필드만" in str(r.get("_note", "")))
+    if partial and "RAW_TRANSCRIBED_SUBSET" in rules:
+        hit("RAW_TRANSCRIBED_SUBSET", f"일부 필드 전사본: {', '.join(partial)}")
+
+    # ---- 조정대상지역(1세대1주택 비과세 거주요건) — 규칙표로 확인 못 한 지역
+    if mode == "full" and pt.cfg.get("housing") and profile.houses_owned == 0:
+        from .exit_plan import regulated_status
+        _, basis, known = regulated_status(case.get("address"), b.raw.get("regulated_manual"))
+        if not known:
+            hit("REGULATED_AREA_CHECK", f"{case.get('address')}: {basis}")
+
     hits.sort(key=lambda f: -SEVERITY_ORDER[f.severity])
-    return DocumentRisk(hits)
+    return DocumentRisk(hits, lq)

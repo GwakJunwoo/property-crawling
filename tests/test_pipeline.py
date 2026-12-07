@@ -31,18 +31,56 @@ def test_fixture_decision_is_conditional(bundle, profile):
     assert d.ceiling["feasible"]
 
 
-def test_full_go_only_after_reviews_resolved_and_all_agents(bundle, profile):
+def _verified(b, *ids):
+    b.raw["citation_checks"] = {"checks": [{"id": i, "ok": True, "tool": "korean-law verify_citations"} for i in ids]}
+
+
+def _human(b, *codes):
+    b.raw["human_checks"] = {"resolved": [{"code": c, "basis": "원문 확인", "document": "매각물건명세서·확약서 원본",
+                                           "checked_by": "준우", "checked_on": "2026-12-08"} for c in codes]}
+
+
+def test_full_go_only_after_reviews_resolved_and_all_agents(mutable_bundle, profile):
+    b = mutable_bundle
+    _verified(b, "x")
+    _human(b, "BURDEN_RESOLVED_BY_UNDERTAKING", "RIGHT_MARK_DISAGREE")
     ops = {
-        "lawyer": GO("lawyer", resolved_findings=[_resolve(c) for c in LAWYER_RESOLVES]),
+        "lawyer": GO("lawyer", resolved_findings=[_resolve("LAND_PERMIT_ZONE")]),
         "broker": GO("broker"),
         "risk_manager": GO("risk_manager"),
     }
-    d = decide(bundle, profile, ops, TODAY)
+    d = decide(b, profile, ops, TODAY)
     assert d.verdict == "조건부" and any("tax" in r for r in d.reasons)  # 세무사 의견 누락
     ops["tax"] = GO("tax")
+    d = decide(b, profile, ops, TODAY)
+    assert d.verdict in ("입찰", "조건부")
+    if d.verdict == "조건부":   # 남는 이유는 임대 출구 전제뿐이어야 한다
+        assert any("임대 보유 출구" in r for r in d.reasons) and not d.document_risk["worst"] in ("KILL", "REVIEW")
+    assert {r["agent"] for r in d.resolved} == {"human", "lawyer"}
+
+
+def test_agent_cannot_resolve_human_only_or_without_citation(mutable_bundle, profile):
+    """리뷰 P0-3: 인용 0건 해소 거부, 자기신고 verified 거부, 권리 계열은 사람만."""
+    b = mutable_bundle
+    no_cite = {"code": "LAND_PERMIT_ZONE", "basis": "괜찮음"}
+    self_report = {"code": "LAND_PERMIT_ZONE", "basis": "원문", "citations": [{"id": "부동산거래신고법 제14조", "verified": True}]}
+    human_only = _resolve("RIGHT_MARK_DISAGREE")
+    _verified(b, "x")
+    d = decide(b, profile, {"lawyer": GO("lawyer", resolved_findings=[no_cite, self_report, human_only])}, TODAY)
+    why = [r["rejected_because"] for r in d.rejected_resolutions]
+    assert any("인용 0건" in w for w in why)
+    assert any("검증 기록" in w for w in why)
+    assert any("사람 확인" in w for w in why)
+    assert not d.resolved
+
+
+def test_agent_conflict_detected(bundle, profile):
+    ops = {"lawyer": GO("lawyer", rights_conclusions=[{"right": "2023-09-18 임차권설정", "conclusion": "소멸"}]),
+           "risk_manager": GO("risk_manager", findings=[{"claim": "확약 무효 가능", "right": "2023.09.18 임차권", "conclusion": "인수"}])}
     d = decide(bundle, profile, ops, TODAY)
-    assert d.verdict == "입찰"
-    assert len(d.resolved) == len(LAWYER_RESOLVES)
+    f = [x for x in d.document_risk["findings"] if x["code"] == "AGENT_CONFLICT"]
+    assert f and "lawyer=소멸" in f[0]["detail"] and "risk_manager=인수" in f[0]["detail"]
+    assert d.verdict != "입찰"
 
 
 def test_unverified_citation_cannot_resolve(bundle, profile):
@@ -65,7 +103,9 @@ def test_any_stop_passes(bundle, profile):
     assert d.verdict == "패스"
 
 
-def test_tax_override_needs_verified_citation(bundle):
+def test_tax_override_needs_verified_citation(mutable_bundle):
+    bundle = mutable_bundle
+    _verified(bundle, "지방세법 제13조의2")
     p = InvestorProfile(cash_available=10**10)
     base = decide(bundle, p, {}, TODAY).ceiling["ceiling"]
     good = {"cost_overrides": {"acq_tax_rate": {"value": 0.084, "basis": "2주택 조정지역 중과", "citations": [{"id": "지방세법 제13조의2", **V}]}}}
@@ -78,15 +118,17 @@ def test_tax_override_needs_verified_citation(bundle):
     assert d2.rejected_resolutions
 
 
-def test_short_term_strategy_requires_gain_tax(bundle):
+def test_short_term_strategy_uses_statutory_tax(bundle):
+    """양도세는 세무사 의견 없이도 법정 세율(TaxDoctor 원문 확인 규칙)로 공식 상한에 들어간다."""
     import copy
     b = copy.deepcopy(bundle)  # 환금성 확인된 물건으로 가정(최근 같은 건물 거래)
     b.raw["liquidity_manual"] = {"same_building_last_trade": "2026-10", "nearby_trades_12m": 5, "source": "test"}
     p = InvestorProfile(cash_available=10**10, strategy="단기매도")
-    ops = {a: GO(a) for a in ("broker", "risk_manager", "tax")}
-    ops["lawyer"] = GO("lawyer", resolved_findings=[_resolve(c) for c in LAWYER_RESOLVES])
-    d = decide(b, p, ops, TODAY)
-    assert d.verdict == "조건부" and any("양도세" in r for r in d.reasons)
+    d = decide(b, p, {}, TODAY)
+    tp = d.ceiling["tax_path"]
+    assert tp["verified"] and "소득세법 제104조" in tp["verified_basis"]
+    assert any(r.startswith("[출구]") for r in d.reasons)
+    assert d.pre_balance_gate["max_loss_before_balance"] == d.ceiling["deposit"]["amount"]
 
 
 def test_opinion_schema_enforced(run_dir):
@@ -305,3 +347,27 @@ def test_liquidity_gate_kills_stale_building_for_short_term(bundle):
     assert d.liquidity["gate"] == "KILL" and d.liquidity["months_since_same_building_trade"] >= 48
     d2 = decide(b, InvestorProfile(cash_available=10**10, strategy="임대"), {}, TODAY)
     assert not any(f["code"] == "LIQUIDITY_STALE" and f["severity"] == "KILL" for f in d2.document_risk["findings"])
+
+
+def test_cash_tiers_label_and_ceiling_per_tier():
+    """필요현금 구간(5천/1억/1.5억/2억): 최저가 기준 필요현금으로 구간을 매기고, 구간 상한별 입찰상한을 낸다."""
+    from pathlib import Path
+    from dataclasses import replace
+    b = CaseBundle.load(Path(__file__).parent / "fixtures" / "case_2026_501442")
+    tiers = [50_000_000, 100_000_000, 150_000_000, 200_000_000]
+    p = InvestorProfile(cash_available=20_000_000, cash_tiers=tiers, loan_ltv=0.6, holding_months=6,
+                        target_return=0.0, strategy="단기매도")
+    assert p.tier_label(30_000_000) == "5천만 이하" and p.tier_label(120_000_000) == "1억~1.5억"
+    assert p.tier_label(250_000_000) == "2억 초과" and p.cash_limit() == 200_000_000
+    d = decide(b, p, {}, TODAY)
+    c = d.ceiling
+    need = c["need_cash_at_min_bid"]
+    assert need and c["cash_tier"] == p.tier_label(need) and c["tier_cash"] >= need
+    assert c["tier_ceilings"][0]["cash"] == c["tier_cash"]
+    cs = [t["ceiling"] for t in c["tier_ceilings"] if t["ceiling"]]
+    assert cs == sorted(cs)                     # 현금이 늘면 상한은 줄지 않는다
+    assert any(r.startswith("[현금 구간]") for r in d.reasons)
+    assert not any(r.startswith("[현금 추가 필요]") for r in d.reasons)
+    # 구간이 없으면 기존 2단계 동작 그대로
+    d0 = decide(b, replace(p, cash_tiers=None, cash_stretch=40_000_000), {}, TODAY)
+    assert d0.ceiling["cash_tier"] == "확장"

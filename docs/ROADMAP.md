@@ -49,4 +49,5 @@
 | B0 | 사례 백테스트 P0: 꼬리 인수액 현금 게이트(TAIL_EXCEEDS_CASH), 종기 뒤 배당요구(DIVIDEND_DEMAND_LATE/UNVERIFIED), 경매레이더 인수액 과소 재계산(RADAR_BURDEN_UNDERSTATED)·이중지위 중복 제거, 입찰표 검증(`bidcheck`) | ☑ `tests/test_backtest_cases.py` |
 | B1 | 백테스트 P1: 선순위 전세권 '전세권자로서' 배당요구 확인(2009다40790 → KILL 후보), 토지별도등기 '인수' 문구 KILL/없으면 WARN(2005다15048), 방공제 대출 계산(지역별 최우선변제금×방 수), post_bid 권리 단계 손실확률 일반화 | ☐ |
 | B2 | 백테스트 P2~P3: 무상거주확인서 명도 꼬리(2016다248431), 점유 미상 → 낙찰 후 유치권 주장 꼬리, 재전입·압류 후 점유·공동저당 신축 등 '놓친 기회' 메모 | ☐ |
+| RV | 전체 리뷰(2026-12-07) 보수: 더 나쁜 쪽 원칙(RECOMPUTED_ASSUMED_RIGHT KILL·대항력·말소기준), 배당표 매칭(DISTRIBUTION_UNMATCHED)·dividend_claim_date, 해소 검증 강제(citation_checks·human_checks·HUMAN_ONLY), 에이전트 충돌(AGENT_CONFLICT), 세후 상한(rules/tax_rules.yaml)+출구 비교(단기매도 vs 전세·월세 13·25개월), 보수적 매도가(25% 분위), 대출 현실화(감정가 한도·방공제·사전한도), 낙찰~잔금 게이트, 확률 등급 표시, 원본 해시·전사본 표시, 크롤러 상태 대조 | ☑ `tests/test_review_fixes.py` |
 | B3 | 배당요구 접수일 자동 수집(문건접수내역 크롤러) → 지금은 `raw/dividend_demand_manual.json` 수동 입력 | ☐ 사용자 PC 크롤러 |

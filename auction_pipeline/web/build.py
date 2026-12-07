@@ -72,11 +72,17 @@ def case_record(run: Path, out: Path) -> dict | None:
         "fail_count": (raw_case.get("case") or {}).get("fail_count"),
         "rights_badge": (raw_case.get("case") or {}).get("rights_badge"),
         "verdict": d["verdict"], "reasons": d.get("reasons", []),
+        "cash_tier": c.get("cash_tier"), "need_cash": c.get("need_cash_at_min_bid"), "tier_cash": c.get("tier_cash"),
+        "tier_ceilings": c.get("tier_ceilings") or [],
         "ceiling": c.get("ceiling"), "feasible": c.get("feasible"), "binding": c.get("binding_constraint"),
         "ceiling_reasons": c.get("reasons", []), "required_return": c.get("required_return"),
         "break_even": c.get("break_even_bid"), "vs_estimate": (c.get("vs_estimate") or {}).get("text"),
         "range": m.get("estimate_range") or {}, "sale_prob": m.get("sale_probability_pct"),
         "scenarios": c.get("rights_scenarios", []), "tax_path": c.get("tax_path") or {},
+        "exit_options": (c.get("at_ceiling") or {}).get("exit_options") or (c.get("tax_path") or {}).get("options") or [],
+        "best_exit": (c.get("at_ceiling") or {}).get("best_exit"), "after_tax_profit": (c.get("at_ceiling") or {}).get("profit"),
+        "min_after_tax_profit": c.get("min_after_tax_profit"), "pre_balance_gate": d.get("pre_balance_gate") or {},
+        "loan_basis": ((c.get("cost_model") or {}).get("sources") or {}).get("loan"),
         "sensitivity": c.get("sensitivity", []),
         "fair_value": v.get("fair_value"), "value_low": v.get("low"), "value_high": v.get("high"),
         "value_conf": v.get("confidence"), "anchors": v.get("anchors", [])[:12], "value_flags": v.get("flags", []),
@@ -101,7 +107,9 @@ def case_record(run: Path, out: Path) -> dict | None:
 def build(runs: Path, out: Path, naver_key: str | None = None) -> list[dict]:
     out.mkdir(parents=True, exist_ok=True)
     recs = [r for run in sorted(p for p in runs.iterdir() if p.is_dir()) if (r := case_record(run, out))]
-    recs.sort(key=lambda r: (VERDICT_ORDER.get(r["verdict"], 9), -(r["ceiling"] or 0)))
+    # 필요현금 구간 → 판정 → 상한에서 세후 이익 순(구간별 랭킹)
+    recs.sort(key=lambda r: (r.get("tier_cash") or 10**12, VERDICT_ORDER.get(r["verdict"], 9),
+                             -(r.get("after_tax_profit") or 0), -(r["ceiling"] or 0)))
     (out / "data.js").write_text("window.CASES = " + json.dumps(recs, ensure_ascii=False) + ";\n", encoding="utf-8")
     cfg = {"provider": "naver" if naver_key else "leaflet", "naverKeyId": naver_key or ""}
     (out / "config.js").write_text("window.MAP_CONFIG = " + json.dumps(cfg) + ";\n", encoding="utf-8")

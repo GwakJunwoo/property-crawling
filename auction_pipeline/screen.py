@@ -18,7 +18,7 @@ def screen(search: dict, profile: InvestorProfile | None = None) -> list[dict]:
         b = CaseBundle(case_key=item["case_no"], raw={"get_case": {"case": item, "risk_flags": item.get("risk_flags", [])}})
         dr = document_risk.analyze(b, profile, mode="screen")
         kills = dr.by_severity("KILL")
-        if item.get("min_bid_price") and profile.cash_available < item["min_bid_price"] * 0.10:
+        if item.get("min_bid_price") and profile.cash_limit() < item["min_bid_price"] * 0.10:
             pass_reason = "입찰보증금(최저가 10%) > 가용현금"
         elif kills:
             pass_reason = "; ".join(f.title for f in kills)

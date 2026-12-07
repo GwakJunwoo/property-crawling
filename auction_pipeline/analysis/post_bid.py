@@ -74,7 +74,7 @@ def build(d: dict, raw_status_relation: list[str] | None = None, loan_rate: floa
     fair = val.get("fair_value") or 0
     profit = at.get("profit")
     prof = (d.get("meta") or {}).get("profile") or {}
-    cash_cap = prof.get("cash_stretch") or prof.get("cash_available") or 0
+    cash_cap = c.get("tier_cash") or prof.get("cash_stretch") or prof.get("cash_available") or 0
     own0 = at.get("own_cash")
     if own0 is None:
         own0 = next((x.get("own_cash_at_min_bid") for x in c.get("rights_scenarios") or [] if x.get("scenario") == "base"), None) or 0
@@ -207,7 +207,7 @@ def build(d: dict, raw_status_relation: list[str] | None = None, loan_rate: floa
     tp = c.get("tax_path") or {}
     housing = tp.get("housing_for_tax", True) is not False
     rate = {"lt1y": 0.77, "lt2y": 0.66, "ge2y": None} if housing else {"lt1y": 0.55, "lt2y": 0.44, "ge2y": None}
-    stage("세금", ph, {"_": "자료+가정: 보유기간 = 명도 개월 + 매도 개월 분포로 계산(세율은 미검증 참고값"
+    stage("세금", ph, {"_": "자료+가정: 보유기간 = 명도 개월 + 매도 개월 분포로 계산(세율은 rules/tax_rules.yaml, TaxDoctor 원문 확인"
                         + ("" if housing else ", 비주택 경로: 1년 미만 50%·2년 미만 40% + 지방소득세") + ")"},
           {k: {"cost": round(max(profit or 0, 0) * rate[k]) if rate[k] is not None and profit is not None else None,
                "name": None if housing else {"lt1y": "1년 안에 매도 → 양도세 약 55%(비주택)", "lt2y": "1~2년 사이 매도 → 약 44%(비주택)", "ge2y": "2년 이상 → 기본세율"}[k],
@@ -226,8 +226,11 @@ def build(d: dict, raw_status_relation: list[str] | None = None, loan_rate: floa
         "expected_extra_cost": sum(s["expected_extra_cost"] for s in stages if s["key"] != "세금"),
         "expected_tax": next((s["expected_extra_cost"] for s in stages if s["key"] == "세금"), None),
         "loss_probability": loss_p,
+        # 리뷰 P1-2: 원장(ledger) 실측이 없으면 숫자 대신 등급으로 보여 준다(가정값의 거짓 정밀도 방지)
+        "calibrated": False,
+        "loss_level": "낮음" if loss_p < 0.05 else "중간" if loss_p < 0.20 else "높음",
         "loss_probability_note": "확약 실패 시 손실 없는 상한보다 입찰가가 높으면 실패 확률 전체, 아니면 꼬리 확률만 손실로 봄",
         "most_likely_path": {"steps": [f"{s['key']}: {x['name']}" for s, x in zip(stages, likely)], "p": jp(likely)},
         "worst_path": {"steps": [f"{s['key']}: {x['name']}" for s, x in zip(stages, worst)], "p": jp(worst)},
-        "note": "확률은 가정표에서 출발해 사건 자료로 보정한 값이며 실측이 아니다. 단계 독립 가정(확약 실패→명도 악화만 연결). 법 조문은 원문 검증 전.",
+        "note": "확률은 가정표에서 출발해 사건 자료로 보정한 값이며 실측이 아니다(원장 실측 0건 → 등급으로 표시). 단계 독립 가정(확약 실패→명도 악화만 연결). 법 조문은 원문 검증 전.",
     }

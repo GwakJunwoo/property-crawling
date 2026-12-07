@@ -68,3 +68,10 @@ decide (결정론적) ──► decision.json · report.md ──► ledger.json
 - `profile.yaml` 실제 값(가용현금·보유주택수·전략·목표수익률)
 - 현장 확인(점유자·관리비·하자), 등기부 재발급, 전입세대 열람
 - 최종 입찰 결정과 입찰표 작성
+
+## 판정 원칙 보강(전체 리뷰 2026-12-07)
+
+1. **더 나쁜 쪽 원칙**: 경매레이더와 등기 재계산이 다르면 낙찰자에게 불리한 쪽(늦은 말소기준, '있음' 대항력, 재계산 인수후보=KILL)으로 판정한다. 사람이 원문으로 확인한 사실(`raw/rights_manual.json`·`raw/human_checks.json`·`raw/dividend_demand_manual.json`·`raw/regulated_manual.json`)만 이를 되돌린다.
+2. **검증은 기록으로**: 인용의 `verified` 자기신고는 무시하고 `raw/citation_checks.json`(실제 검증 도구 호출 결과)에 있는 것만 인정한다. 권리·인수액 계열 REVIEW 는 사람만 해소한다.
+3. **세후 상한**: 공식 입찰상한은 `rules/tax_rules.yaml`(TaxDoctor 원문 확인) 세율로 계산한 세후 이익이 `min_after_tax_profit` 이상인 최대 입찰가다. 출구는 단기매도·전세/월세 후 13·25개월 중 세후 최선(`analysis/exit_plan.py`).
+4. **잔금 전 손실 상한**: 낙찰~잔금 사이 최대 손실은 입찰보증금이다. `decision.pre_balance_gate` 의 확인을 잔금 전에 끝낸다.
