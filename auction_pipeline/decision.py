@@ -12,12 +12,19 @@ LLM 에이전트(변호사·공인중개사·리스크 관리자)의 의견 JSON
 5. 해소되지 않은 REVIEW 위험 → 조건부(체크리스트 완료 전 입찰 금지)
 6. 그 외 → 입찰(상한 이하)
 
-REVIEW 해소는 변호사·리스크 관리자 의견의 resolved_findings 로만 가능하고,
-법령·판례 인용이 있다면 모두 verified=true(korean-law 로 원문 확인)여야 인정한다.
+REVIEW 해소 규칙(리뷰 P0-3)
+- 에이전트 해소는 근거(basis)와 인용 1건 이상이 필요하다. 인용 0건 해소는 거부한다.
+- 인용의 verified=true 는 에이전트 자기신고로 인정하지 않는다. 오케스트레이터가 실제로 부른
+  검증 도구(TaxDoctor verify_citations·korean-law verify_citations·원문 조회)의 결과를
+  raw/citation_checks.json 에 남기고, 그 파일에 ok 로 있는 인용만 '검증됨'으로 본다.
+- 권리·인수액 계열 REVIEW(HUMAN_ONLY)는 에이전트가 해소할 수 없다. 사람이 원문을 보고
+  raw/human_checks.json 에 문서명과 함께 적어야 해소된다.
+- 에이전트끼리 같은 권리에 대해 결론('인수'/'소멸')이 갈리면 AGENT_CONFLICT(REVIEW, 사람 해소)를 올린다.
 """
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
@@ -33,6 +40,11 @@ AGENTS = ("lawyer", "broker", "risk_manager", "tax")
 RESOLVERS = ("lawyer", "risk_manager", "tax")
 VERDICTS = ("GO", "CAUTION", "STOP")
 TAX_OVERRIDES = ("acq_tax_rate", "gain_tax_rate")
+# 사람 확인으로만 해소되는 REVIEW(에이전트 해소 거부). 낙찰자 현금을 직접 움직이는 권리·인수액 계열.
+HUMAN_ONLY = ("RADAR_BURDEN_UNDERSTATED", "DIVIDEND_DEMAND_UNVERIFIED", "TAIL_EXCEEDS_CASH", "UNDERTAKING_TAIL_EXCEEDS_CASH",
+              "OPPOSABILITY_DISAGREE", "DISTRIBUTION_UNMATCHED", "BASELINE_MISMATCH", "RIGHT_MARK_DISAGREE",
+              "AGENT_CONFLICT", "UNDERTAKING_PARTY_MISMATCH", "BURDEN_RESOLVED_BY_UNDERTAKING")
+_RIGHT_KEYS = ("임차권", "전세권", "근저당", "저당", "가압류", "압류", "가처분", "가등기", "지상권", "지역권", "환매", "경매개시", "확약")
 
 
 @dataclass
@@ -47,7 +59,8 @@ class Decision:
     rights: dict = field(default_factory=dict)
     source_texts: dict = field(default_factory=dict)
     post_bid: dict = field(default_factory=dict)
-    liquidity: dict = field(default_factory=dict)     # 환금성 게이트(같은 건물·인근 최근 거래)      # 낙찰 이후 시나리오 트리·확률가중 난이도 점수  # 명세서·현황조사 원문 + 쉬운 말 해석 + 에이전트 쟁점
+    liquidity: dict = field(default_factory=dict)     # 환금성 게이트(같은 건물·인근 최근 거래)
+    pre_balance_gate: dict = field(default_factory=dict)  # 낙찰~잔금 사이 확인 게이트(잔금 전 최대 손실 = 입찰보증금)
     open_checks: list[str] = field(default_factory=list)
     resolved: list[dict] = field(default_factory=list)
     rejected_resolutions: list[dict] = field(default_factory=list)
@@ -90,14 +103,57 @@ def validate_opinion(agent: str, o: dict) -> None:
         raise ValueError(f"{agent} 의견 스키마 오류: " + "; ".join(errs))
 
 
-def _resolution_valid(res: dict) -> tuple[bool, str]:
+def _norm_cite(x: str | None) -> str:
+    return re.sub(r"\s+", "", x or "")
+
+
+def verified_citation_ids(b: CaseBundle) -> set[str]:
+    """오케스트레이터가 실제 검증 도구로 확인한 인용 id(raw/citation_checks.json 의 ok=true)."""
+    return {_norm_cite(c.get("id")) for c in (b.get("citation_checks", "checks", []) or [])
+            if c.get("ok") is True and c.get("tool")}
+
+
+def _resolution_valid(res: dict, verified_ids: set[str] | None = None) -> tuple[bool, str]:
     if not res.get("basis"):
         return False, "해소 근거(basis) 없음"
     cites = res.get("citations") or []
+    if not cites:
+        return False, "인용 0건 — 근거 문장만으로는 해소할 수 없음"
     bad = [c for c in cites if not c.get("verified")]
     if bad:
         return False, f"검증 안 된 인용 {len(bad)}건"
+    verified_ids = verified_ids or set()
+    unbacked = [c.get("id") for c in cites if _norm_cite(c.get("id")) not in verified_ids]
+    if unbacked:
+        return False, f"검증 기록(raw/citation_checks.json)에 없는 인용: {', '.join(str(x) for x in unbacked)} — verified 자기신고는 인정하지 않음"
     return True, ""
+
+
+def _right_key(text: str | None) -> tuple | None:
+    t = text or ""
+    m = re.search(r"(\d{4})[.\-/]?\s*(\d{1,2})[.\-/]?\s*(\d{1,2})", t)
+    kind = next((k for k in _RIGHT_KEYS if k in t), None)
+    if not m or not kind:
+        return None
+    return (f"{int(m.group(1)):04d}-{int(m.group(2)):02d}-{int(m.group(3)):02d}", kind)
+
+
+def agent_conflicts(opinions: dict) -> list[dict]:
+    """에이전트별 권리 결론(rights_conclusions 또는 findings[].right/conclusion)을 모아 '인수' vs '소멸' 충돌을 찾는다."""
+    by_key: dict[tuple, dict[str, str]] = {}
+    for agent, o in (opinions or {}).items():
+        items = list((o or {}).get("rights_conclusions") or [])
+        items += [f for f in (o or {}).get("findings", []) or [] if f.get("right") and f.get("conclusion")]
+        for it in items:
+            k = _right_key(it.get("right"))
+            c = it.get("conclusion")
+            if k and c in ("인수", "소멸"):
+                by_key.setdefault(k, {})[agent] = c
+    out = []
+    for k, m in by_key.items():
+        if len(set(m.values())) > 1:
+            out.append({"right": f"{k[0]} {k[1]}", "conclusions": m})
+    return out
 
 
 def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, today: date | None = None) -> Decision:
@@ -107,11 +163,34 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
     ra = rights_mod.analyze(b)  # 권리분석이 먼저: 이후 모든 모듈이 이 결과를 받는다
     dr = document_risk.analyze(b, p, today, rights=ra)
 
-    # REVIEW 해소 처리
+    # 에이전트 간 권리 결론 충돌 → 사람 확인 REVIEW
+    conflicts = agent_conflicts(opinions)
+    if conflicts:
+        r = document_risk.load_rules()["AGENT_CONFLICT"]
+        dr.findings.append(document_risk.Finding(
+            "AGENT_CONFLICT", r["severity"], r["title"],
+            " / ".join(f"{c['right']}: " + ", ".join(f"{a}={v}" for a, v in c["conclusions"].items()) for c in conflicts),
+            [], r.get("story", "").strip(), r.get("legal_topics", []), r.get("checks", [])))
+
+    # 사람 확인(raw/human_checks.json): 문서명·확인자가 있는 REVIEW 해소. KILL 은 입력(사실) 파일로만 바뀐다
     resolved, rejected = [], []
+    for hc in b.get("human_checks", "resolved", []) or []:
+        targets = [f for f in dr.findings if f.code == hc.get("code") and f.severity == "REVIEW" and not f.waived_by]
+        if hc.get("basis") and hc.get("document") and hc.get("checked_by") and targets:
+            for f in targets:
+                f.waived_by = f"사람 확인({hc['checked_by']}, {hc['document']}): {hc['basis']}"
+            resolved.append({"agent": "human", **hc})
+        else:
+            rejected.append({"agent": "human", **hc, "rejected_because": "basis·document·checked_by 필요 또는 해당 REVIEW 없음"})
+
+    # 에이전트 REVIEW 해소: 인용 1건 이상 + 검증 기록 + HUMAN_ONLY 아님
+    vids = verified_citation_ids(b)
     for agent in RESOLVERS:
         for res in (opinions.get(agent) or {}).get("resolved_findings", []) or []:
-            ok, why = _resolution_valid(res)
+            if res.get("code") in HUMAN_ONLY:
+                rejected.append({"agent": agent, **res, "rejected_because": "권리·인수액 계열은 사람 확인(raw/human_checks.json)으로만 해소"})
+                continue
+            ok, why = _resolution_valid(res, vids)
             targets = [f for f in dr.findings if f.code == res.get("code") and f.severity == "REVIEW" and not f.waived_by]
             if ok and targets:
                 for f in targets:
@@ -123,7 +202,7 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
     # 세무사 agent 의 세율 덮어쓰기: 근거와 '검증된' 인용이 있을 때만 반영
     tax_applied, tax_rejected = [], []
     for key, ov in ((opinions.get("tax") or {}).get("cost_overrides") or {}).items():
-        ok, why = _resolution_valid(ov)
+        ok, why = _resolution_valid(ov, vids)
         if key in TAX_OVERRIDES and ok and ov.get("citations") and isinstance(ov.get("value"), (int, float)):
             p = replace(p, extras={**p.extras, key: float(ov["value"]), f"{key}_basis": f"세무사 agent: {ov['basis']}"})
             tax_applied.append({"key": key, **ov})
@@ -190,11 +269,15 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
 
     if cash_note:
         reasons.append(f"[현금 추가 필요] {cash_note}")
-    if p.strategy == "단기매도" and verdict == "입찰" and "gain_tax_rate" not in p.extras:
-        verdict = "조건부"
-        reasons.append("단기매도 전략인데 양도세가 반영되지 않았습니다(세무사 agent 검증 필요)")
+    bx = (bc.at_ceiling or {}).get("best_exit")
+    if bc.feasible and bx:
+        reasons.append(f"[출구] 상한 {bc.ceiling:,}원에서 세후 최선은 '{bx}'(세후 이익 {bc.at_ceiling['profit']:,}원, "
+                       f"최소 세후 이익 기준 {p.min_after_tax_profit:,}원)")
+        if bx != "단기매도" and verdict == "입찰":
+            verdict = "조건부"
+            reasons.append("임대 보유 출구가 전제 — 전월세 시세·1세대1주택 요건을 세무사·현장으로 확인한 뒤 입찰")
     missing_agents = [a for a in AGENTS if a not in opinions]
-    if missing_agents and verdict == "입찰":
+    if missing_agents and verdict != "패스":
         verdict = "조건부"
         reasons.append(f"에이전트 의견 누락: {', '.join(missing_agents)}")
 
@@ -234,34 +317,74 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
             "radar_risk_flags": b.get("get_case", "risk_flags", []) or [],
             "profile": {k: v for k, v in p.__dict__.items() if k != "extras"},
             "ptype": classify(b.case.get("property_type")).to_dict(),
+            "raw_sha256": getattr(b, "raw_sha256", None),
+            "raw_partial_transcripts": sorted(t for t, r in b.raw.items() if isinstance(r, dict) and "필드만" in str(r.get("_note", ""))),
         },
     )
-    from .analysis import liquidity as liquidity_mod
-    dec.liquidity = liquidity_mod.analyze(b, today)
+    if dr.liquidity is not None:
+        dec.liquidity = dr.liquidity   # 판정에 쓴 바로 그 계산(따로 다시 계산하지 않는다)
+    else:
+        from .analysis import liquidity as liquidity_mod
+        dec.liquidity = liquidity_mod.analyze(b, today)
+    dec.pre_balance_gate = pre_balance_gate(dec.to_dict(), ra)
     rel = [o.get("relation") or "" for o in (b.get("get_court_records", "status_survey.occupancy") or [])]
     dec.post_bid = post_bid_mod.build(dec.to_dict(), rel, p.loan_rate, b.case.get("min_bid_price"))
     return dec
 
 
 def _tax_path(b, p, v, dr, extra, ra, bc) -> dict:
-    """유형별 세금 경로와 '참고용(미검증) 세후 상한'.
-
-    양도세율은 세무사 agent 가 검증된 인용으로 줄 때만 공식 상한에 들어간다. 그 전까지는
-    유형·보유기간(프로필+명도 기본)으로 법정 단기세율 경로를 찾아 참고 상한을 따로 보여준다."""
+    """유형별 세금 경로와 출구 전략 비교표. 세율은 rules/tax_rules.yaml(TaxDoctor 원문 확인)로 공식 상한에 이미 반영된다."""
+    from .analysis import exit_plan
     pt = classify(b.case.get("property_type"))
-    hold = bc.cost_model.holding_months if bc.cost_model else p.holding_months
-    ref = pt.cfg.get("gain_tax_ref") or {}
-    housing = pt.cfg.get("housing")
-    if housing == "maybe":
-        housing = any(f.code == "OFFICETEL_HOUSING_USE" for f in dr.findings)
-    key = "lt1y" if hold < 12 else "lt2y" if hold < 24 else "ge2y"
-    rate = ref.get(key) if housing or pt.name not in ("오피스텔",) else ref.get(f"non_housing_{key}", ref.get(key))
-    out = {"class": pt.name, "housing_for_tax": housing, "path": pt.cfg.get("tax_path"), "holding_months": hold,
-           "bracket": key, "reference_gain_tax_rate": rate, "verified": "gain_tax_rate" in p.extras,
-           "note": "참고 세율은 법정 단기양도 세율 경로(지방소득세 포함 근사)이며 검증 전입니다. 공식 상한에는 반영하지 않습니다."}
-    if rate is not None and "gain_tax_rate" not in p.extras and bc.cost_model:
-        p2 = replace(p, extras={**p.extras, "gain_tax_rate": rate, "gain_tax_rate_basis": f"참고(미검증) {pt.name} {key}"})
-        r = funding.solve(b, p2, v, dr, extra_premium=extra, with_sensitivity=False, rights=ra)
-        out["provisional_ceiling"] = r.ceiling
-        out["provisional_feasible"] = r.feasible
+    cm = bc.cost_model
+    ctx = cm.exit_ctx if cm else None
+    tr = exit_plan.tax_rules()
+    out = {"class": pt.name, "path": pt.cfg.get("tax_path"),
+           "housing_for_tax": ctx.housing if ctx else pt.cfg.get("housing"),
+           "holding_months": cm.holding_months if cm else p.holding_months,
+           "verified": True,
+           "verified_basis": f"rules/tax_rules.yaml — {tr['checked_via']} {tr['checked_on']}: "
+                             + ", ".join(c["id"] for c in tr["citations"] if c.get("ok") is True),
+           "partial": [c["id"] for c in tr["citations"] if c.get("ok") == "partial"],
+           "one_house_eligible": ctx.one_house_eligible if ctx else None,
+           "rent_source": ctx.rent_source if ctx else None,
+           "note": "세후 상한이 공식 상한입니다. 임대 출구의 전월세 값·보유 비용·임차인 낀 매도 할인은 가정이 섞여 있습니다."}
+    if bc.feasible:
+        out["options"] = bc.at_ceiling.get("exit_options")
+        out["best_exit"] = bc.at_ceiling.get("best_exit")
+    elif cm and b.case.get("min_bid_price"):
+        out["options"] = [o.to_dict() for o in cm.exit_options(b.case["min_bid_price"])]
+        out["options_at"] = "최저가"
     return out
+
+
+def pre_balance_gate(d: dict, ra) -> dict:
+    """낙찰 → 매각허가 → 잔금 사이의 확인 게이트(리뷰 P0-5).
+
+    잔금을 내기 전까지 최대 손실은 입찰보증금(최저가의 10~20%)이다. 이 기간에 꼬리 위험을 확인하고,
+    드러나면 (사유가 되면) 매각불허가 신청·즉시항고를 하거나 보증금을 포기하는 편이 싸다. 잔금 뒤에는 손실 상한이 없다."""
+    c = d.get("ceiling") or {}
+    dep = (c.get("deposit") or {}).get("amount") or 0
+    bs = ra.burden_scenarios
+    base = bs["base"]["amount"]
+    rows = []
+    for key, label in (("undertaking_fails", "확약 실패"), ("tail", "꼬리(배당 0·선순위 인수)")):
+        sc = bs.get(key)
+        if not sc:
+            continue
+        extra = sc["amount"] - base
+        if extra <= 0:
+            continue
+        rows.append({"scenario": label, "extra_burden": extra, "deposit": dep,
+                     "if_found_before_balance": "보증금 포기가 더 쌈" if extra > dep else "잔금 진행 후 부담 감수 검토",
+                     "loss_if_found_before_balance": min(extra, dep), "loss_if_found_after_balance": extra})
+    checks = [
+        "매각기일 다음 날~매각결정기일(약 7일): 사건 열람(이해관계인)으로 문건접수내역의 배당요구 접수일·자격(임차인/전세권자) 확인",
+        "확약서·포기서 원본: 작성자가 등기상 권리자(또는 대위변제한 보증기관) 본인인지, 범위가 미배당 전액인지",
+        "전입세대열람(낙찰 후 열람 가능): 명세서에 없는 전입자 확인",
+        "은행 대출 확정 한도(방공제·감정가 한도 반영)를 서면으로 받기 — 모자라면 잔금 전에 알 수 있게",
+        "위 항목에서 문제가 나오면: 매각불허가 신청(매각결정기일 전)·즉시항고(허가결정 후 7일) 가능 여부를 변호사와 확인",
+    ]
+    return {"max_loss_before_balance": dep,
+            "rule": "잔금 전 최대 손실 = 입찰보증금. 아래 확인 중 하나라도 실패하면 '보증금 포기 vs 잔금 진행' 손익을 다시 계산한다.",
+            "tail_options": rows, "checks": checks}

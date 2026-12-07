@@ -2,10 +2,20 @@
 cash_available: 50000000      # 입찰·잔금·비용에 쓸 수 있는 현금(원)
 loan_ltv: 0.40                # 경락잔금대출 가정 LTV(낙찰가 기준) — 규제지역이면 낮게
 loan_cap: null                # 대출 절대 한도(원)
+appraisal_ltv_cap: 0.70       # 감정가 대비 대출 한도(가정)
+loan_room_deduction: true     # 주택 방공제 적용(MCI·MCG 가입이 확정이면 false)
+loan_rooms: 1
+loan_preapproved: null        # 은행 사전한도(원) — 받으면 꼭 넣기
+allow_rent_hold: true         # 단기매도 기본, 전세·월세 보유가 세후로 우월하면 보유
+max_hold_months: 25           # 최대 2.1년
+lease_up_months: 2
+tenant_sale_discount: 0.03
+holding_cost_rate_annual: 0.002
 loan_rate: 0.05
 holding_months: 6
 houses_owned: 0               # 낙찰 전 보유 주택 수(취득세 중과는 세무사 agent 가 확인)
-target_return: 0.15           # 총투자 대비 요구 수익률(세후 반영은 세무사 agent 의 gain_tax_rate)
+min_after_tax_profit: 3000000 # 최소 세후 이익(원). 입찰상한은 세후 이익이 이 값 이상인 최대 입찰가
+target_return: 0.0            # 추가 요구 세후 수익률(리스크 프리미엄과 합산, 최소 세후 이익과 큰 쪽 적용)
 value_haircut: 0.05           # 적정가치에 거는 추가 할인
 repair_cost: 0
 misc_cost_rate: 0.01          # 법무·등기 등

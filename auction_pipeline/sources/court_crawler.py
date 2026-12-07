@@ -38,6 +38,22 @@ def find_row(csv_path: str | Path, case_no: str, item_no: int | None = None) -> 
     return None
 
 
+# 법원 사이트 상태 문구 → 경매레이더 표현. 모르는 문구는 None(비교 제외)으로 두고 raw_status 에 남긴다.
+STATUS_MAP = (
+    (("취하", "정지", "기각", "변경", "종국", "연기", "각하"), "중단"),
+    (("매각", "낙찰", "허가"), "매각"),
+    (("신건", "유찰", "진행"), "진행 중"),
+)
+
+
+def normalize_status(s: str | None) -> str | None:
+    t = (s or "").strip()
+    for keys, norm in STATUS_MAP:
+        if any(k in t for k in keys):
+            return norm
+    return None
+
+
 def to_bundle_fields(row: dict) -> dict:
     status = (row.get("status") or "").strip() or None
     return {
@@ -47,7 +63,7 @@ def to_bundle_fields(row: dict) -> dict:
         "appraisal_price": _won(row.get("appraisal_price")),
         "min_bid_price": _won(row.get("min_bid_price")),
         "sale_date": _date(row.get("sale_date")),
-        # 법원 사이트 상태 문구는 경매레이더와 표현이 달라 비교 대상에서 뺀다(None)
-        "status": None,
+        # 법원 사이트 상태 문구를 경매레이더 표현으로 정규화해 대조한다(리뷰: 상태 필드를 아예 빼던 것 보완)
+        "status": normalize_status(status),
         "raw_status": status,
     }

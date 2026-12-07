@@ -32,6 +32,10 @@ description: 부동산 경매 물건 탐색부터 최종 판정·입찰상한 �
 - `tax-accountant` → opinions/tax.json
 프롬프트에는 run 폴더 경로와 profile 경로만 준다(결론을 미리 주지 않는다). 리스크 관리자는 다른 의견을 참고할 수 있도록 마지막에 한 번 더 돌려도 된다.
 
+## 4-1. 인용 검증 기록(코드가 요구함)
+에이전트 의견에 인용이 있으면, 오케스트레이터가 직접 TaxDoctor `verify_citations`/`get_article` 또는 korean-law `verify_citations` 를 불러 결과를 `runs/<key>/raw/citation_checks.json` 에 `{"checks":[{"id","ok","tool","checked_at","response_excerpt"}]}` 로 남긴다. 기록에 없는 인용은 '검증됨'으로 인정되지 않는다.
+사람 확인 사실은 각각 파일로: 권리 결론 `raw/rights_manual.json`, REVIEW 해소 `raw/human_checks.json`(code·basis·document·checked_by 필수), 배당요구 접수일 `raw/dividend_demand_manual.json`, 조정대상지역 `raw/regulated_manual.json`({"designated", "basis"}).
+
 ## 5. 판정
 `python -m auction_pipeline decide runs/<key> --record` → `decision.json`, `report.md`, `runs/ledger.jsonl` 기록.
 스키마 오류가 나면 해당 agent 에게 오류 메시지를 주고 다시 쓰게 한다.
@@ -42,6 +46,7 @@ description: 부동산 경매 물건 탐색부터 최종 판정·입찰상한 �
 ## 7. 사용자에게 전달
 - **원문 우선(사용자 요구 2026-12-07)**: 물건마다 매각물건명세서 특이사항·비고와 현황조사 원문(`decision.json` source_texts)을 글자 그대로 먼저 싣고, 그 아래 쉬운 말 해석과 에이전트별 쟁점을 붙인다. 원문 없이 요약만 전달하지 않는다.
 - 첫 줄: 판정(입찰/조건부/패스)과 이유 한 줄.
+- 입찰상한은 **세후** 기준(최소 세후 이익 profile.min_after_tax_profit, 기본 300만원)이고, 출구 비교표(단기매도 vs 전세·월세 후 13·25개월)에서 세후 최선을 고른 결과다. 어떤 출구가 골라졌는지와 '낙찰~잔금 확인 게이트'(decision.pre_balance_gate)를 함께 전한다.
 - 경매레이더 예상 범위는 받은 그대로("예상이며 보장 아님"), 내 입찰상한은 "내 조건으로 역산한 최대치"로 구분해서 말한다. 범위 안의 한 금액을 골라 예상낙찰가라고 말하지 않는다.
 - 출처는 '경매레이더'로 밝히고 detail_url 을 준다.
 - 입찰 전 할 일 체크리스트와 report.md 경로.

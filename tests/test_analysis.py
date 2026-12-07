@@ -163,14 +163,19 @@ def test_risk_premium_lowers_ceiling(bundle):
 
 
 def test_gain_tax_lowers_ceiling(bundle):
-    p = InvestorProfile(cash_available=10**10)
-    taxed = InvestorProfile(cash_available=10**10, extras={"gain_tax_rate": 0.20})
-    a, _, _ = _solve(bundle, p)
-    b, _, _ = _solve(bundle, taxed)
-    assert b.ceiling < a.ceiling
-    # 1년 미만 단기양도 중과 수준(77%)이면 이 물건은 요구수익률을 못 맞춘다
-    flip, _, _ = _solve(bundle, InvestorProfile(cash_available=10**10, extras={"gain_tax_rate": 0.77}))
-    assert not flip.feasible
+    """세무사 agent 실효세율 덮어쓰기: 세율이 높을수록 세후 상한이 낮다(또는 불성립)."""
+    low, _, _ = _solve(bundle, InvestorProfile(cash_available=10**10, extras={"gain_tax_rate": 0.20}))
+    high, _, _ = _solve(bundle, InvestorProfile(cash_available=10**10, extras={"gain_tax_rate": 0.77}))
+    assert low.feasible and (not high.feasible or high.ceiling < low.ceiling)
+
+
+def test_statutory_tax_always_in_official_ceiling(bundle):
+    """리뷰 P0-4: 공식 상한은 세후. 서울(조정대상지역) 주택 단기매도는 70%+지방세 10%로 계산된다."""
+    bc, _, _ = _solve(bundle, InvestorProfile(cash_available=10**10, allow_rent_hold=False))
+    short = bc.at_ceiling["exit_options"][0]
+    assert short["name"] == "단기매도" and short["tax"] > 0 and "지방소득세" in short["tax_basis"]
+    assert bc.at_ceiling["profit"] >= 3_000_000   # 최소 세후 이익 기본값
+    assert bc.at_ceiling["profit"] < bc.at_ceiling["pre_tax_profit_short"]
 
 
 def test_position_vs_estimate_range(bundle, profile):

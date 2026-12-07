@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -69,15 +70,19 @@ class CaseBundle:
         root = Path(root)
         raw_dir = root / "raw" if (root / "raw").is_dir() else root
         raw: dict[str, dict] = {}
+        hashes: dict[str, str] = {}
         for p in sorted(raw_dir.glob("*.json")):
-            with p.open(encoding="utf-8") as fh:
-                raw[p.stem] = json.load(fh)
+            data = p.read_bytes()
+            hashes[p.stem] = hashlib.sha256(data).hexdigest()
+            raw[p.stem] = json.loads(data.decode("utf-8"))
         crawler = None
         cp = root / "crawler.json"
         if cp.exists():
             crawler = json.loads(cp.read_text(encoding="utf-8"))
         key = root.name
-        return cls(case_key=key, raw=raw, crawler=crawler, root=root)
+        b = cls(case_key=key, raw=raw, crawler=crawler, root=root)
+        b.raw_sha256 = hashes   # 판정이 어떤 입력 바이트로 나왔는지(같은 입력=같은 판정 감사용)
+        return b
 
     # ---------- 접근자 ----------
     def has(self, tool: str) -> bool:

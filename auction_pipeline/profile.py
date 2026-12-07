@@ -22,8 +22,22 @@ class InvestorProfile:
     holding_months: int = 6                   # 낙찰~매도/임대까지 보유 개월(이자·관리비 부담)
     houses_owned: int = 0                     # 낙찰 전 보유 주택 수(취득세 중과 판단은 경매레이더/세무사 확인)
 
+    # 대출 현실화(리뷰 P1-4)
+    appraisal_ltv_cap: float = 0.70           # 감정가 대비 대출 한도(가정). 실제 한도 = min(낙찰가×LTV, 감정가×이 값) − 방공제
+    loan_room_deduction: bool = True          # 주택 방공제(소액임차 최우선변제액) 적용. MCI·MCG 가입이 확정이면 false
+    loan_rooms: int = 1                       # 방공제 방 수(아파트·빌라 한 호는 보통 1)
+    loan_preapproved: int | None = None       # 은행 사전한도(원). 있으면 계산값보다 우선(작은 쪽)
+
+    # 출구(사용자 결정 2026-12-07): 단기매도 기본, 전세·월세가 세후로 우월하면 최대 2.1년 보유
+    allow_rent_hold: bool = True
+    max_hold_months: int = 25                 # 2.1년 ≈ 25개월
+    lease_up_months: int = 2                  # 명도 후 임차인 구하는 기간(가정)
+    tenant_sale_discount: float = 0.03        # 임차인 낀 채 매도 시 할인(가정)
+    holding_cost_rate_annual: float = 0.002   # 재산세·보험 등 보유비(매도가 대비 연, 가정)
+
     # 수익·안전마진
-    target_return: float = 0.15               # 총투자 대비 요구 세전 수익률
+    min_after_tax_profit: int = 3_000_000     # 최소 세후 이익(원). 사용자 결정 2026-12-07 '최소 세후 수익 기준', 기본값은 조정 가능
+    target_return: float = 0.0                # 총투자 대비 추가 요구 세후 수익률(리스크 프리미엄과 합산)
     value_haircut: float = 0.05               # 적정가치에 추가로 거는 보수적 할인
     repair_cost: int = 0                      # 수리비 가정(원)
     misc_cost_rate: float = 0.01              # 법무사·등기·중개보수 등 기타 비용(낙찰가 대비)

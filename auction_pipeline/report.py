@@ -39,7 +39,8 @@ def _post_bid_section(pb: dict) -> list[str]:
     if not pb:
         return []
     L = ["## 낙찰 이후 시나리오와 난이도 점수",
-         f"- **종합 난이도 {pb['score']}점({pb['grade']})** · 손실 확률 {pb['loss_probability']:.0%} · "
+         f"- **종합 난이도 {pb['score']}점({pb['grade']})** · 손실 가능성 {pb.get('loss_level', '-')}"
+         + ("" if pb.get("calibrated") else "(가정값 — 실측 보정 전)") + " · "
          f"확률가중 추가비용 {_won(pb['expected_extra_cost'])} · 확률가중 양도세 {_won(pb.get('expected_tax'))} · "
          f"낙찰 후 남는 현금 여유 {_won(pb.get('cash_room_after_bid'))}(한도 {_won(pb.get('cash_cap'))})",
          f"- 기준: {pb['bid_basis_note']} ({_won(pb['bid_basis'])})",
@@ -50,7 +51,7 @@ def _post_bid_section(pb: dict) -> list[str]:
         L.append(f"### {st['title']} — {st['score']}점({st['grade']}, 가중치 {st['weight']:.0%})")
         L.append(f"관련 법(원문 검증 전): {', '.join(st['laws'])}")
         L.append("")
-        L.append("| 갈래 | 확률 | 난이도 | 기간 | 추가비용 | 메모 |")
+        L.append("| 갈래 | 확률(가정) | 난이도 | 기간 | 추가비용 | 메모 |")
         L.append("|---|---:|---:|---:|---:|---|")
         for b in st["branches"]:
             L.append(f"| {b['name']} | {b['p']:.0%} | {b['difficulty']} | {str(b['months']) + '개월' if b.get('months') else '-'} | "
@@ -140,13 +141,29 @@ def render(d: dict) -> str:
     rng = m.get("estimate_range") or {}
     L.append(f"- 경매레이더 예상 범위: {rng.get('text', '없음')} ({rng.get('basis', '')}) — 예상이며 낙찰가를 보장하지 않습니다.")
     if c.get("feasible"):
-        L.append(f"- **내 입찰상한: {_won(c['ceiling'])}** (제약: {c['binding_constraint']}, 요구수익률 {c['required_return']:.1%} = 목표 + 리스크 프리미엄 {c['risk_premium']:.1%})")
+        L.append(f"- **내 입찰상한(세후): {_won(c['ceiling'])}** (제약: {c['binding_constraint']}, 최소 세후 이익 {_won(c.get('min_after_tax_profit'))}, "
+                 f"요구수익률 {c['required_return']:.1%} = 목표 + 리스크 프리미엄 {c['risk_premium']:.1%})")
         L.append(f"- 범위 대비: {c['vs_estimate'].get('text')}")
         a = c["at_ceiling"]
-        L.append(f"- 상한에서: 총투자 {_won(a['total_investment'])}, 대출 {_won(a['loan'])}, 필요현금 {_won(a['own_cash'])}, 처분가치 {_won(a['exit_value'])}, 예상차익 {_won(a['profit'])} ({a['return']:.1%})")
+        L.append(f"- 상한에서: 총투자 {_won(a['total_investment'])}, 대출 {_won(a['loan'])}, 필요현금 {_won(a['own_cash'])}, 처분가치 {_won(a['exit_value'])}, "
+                 f"세후 이익 {_won(a['profit'])} ({a['return']:.1%}, 최선 출구 '{a.get('best_exit')}') · 단기매도 세전 {_won(a.get('pre_tax_profit_short'))}")
+        if a.get("exit_options"):
+            L.append("")
+            L.append("출구 전략 비교(상한 가격 기준, 세후 최선을 고름 · 최대 보유 2.1년)")
+            L.append("")
+            L.append("| 출구 | 보유 | 세전 | 양도세(지방세 포함) | 세후 | 임대수입 | 세금 근거 |")
+            L.append("|---|---:|---:|---:|---:|---:|---|")
+            for o in a["exit_options"]:
+                if not o.get("feasible"):
+                    L.append(f"| {o['name']} | {o['holding_months']}개월 | - | - | - | - | 불가: {o.get('why_not')} |")
+                    continue
+                L.append(f"| {o['name']} | {o['holding_months']}개월 | {_won(o['pre_tax_profit'])} | {_won(o['tax'])} | **{_won(o['after_tax_profit'])}** | "
+                         f"{_won(o.get('rent_income'))} | {o.get('tax_basis')} |")
+            L.append("")
         L.append(f"- 손익분기 입찰가(내 비용 구조): {_won(c.get('break_even_bid'))}")
         src = (c.get("cost_model") or {}).get("sources") or {}
         L.append(f"- 취득세 기준: {src.get('acq_tax_rate')} · 양도차익 세금: {src.get('gain_tax_rate')}")
+        L.append(f"- 대출: {src.get('loan')} · 출구 조건: {src.get('exit_plan')}")
     else:
         L.append("- 내 입찰상한: 계산 불가")
         for r in c.get("reasons", []):
@@ -166,13 +183,21 @@ def render(d: dict) -> str:
     tp = c.get("tax_path") or {}
     if tp:
         L.append(f"- 유형별 세금 경로({tp.get('class')}, 세법상 주택 {tp.get('housing_for_tax')}): 취득 {(tp.get('path') or {}).get('acq')} / 양도 {(tp.get('path') or {}).get('gain')}")
-        if tp.get("reference_gain_tax_rate") is not None:
-            pc = tp.get("provisional_ceiling")
-            L.append(f"  - 보유 {tp.get('holding_months')}개월({tp.get('bracket')}) 참고 양도세율 {tp['reference_gain_tax_rate']:.0%} 적용 시 상한: "
-                     f"{_won(pc) if pc else '계산 불가'} — {tp.get('note')}")
+        L.append(f"  - 세율 검증: {tp.get('verified_basis')}" + (f" · 세부요건 미확인: {', '.join(tp.get('partial') or [])}" if tp.get("partial") else ""))
+        L.append(f"  - {tp.get('note')}")
     dep = c.get("deposit") or {}
     if dep:
         L.append(f"- 입찰보증금: {_won(dep.get('amount'))} ({dep.get('basis')})")
+    g = d.get("pre_balance_gate") or {}
+    if g:
+        L.append("")
+        L.append(f"### 낙찰~잔금 확인 게이트 (잔금 전 최대 손실 = 입찰보증금 {_won(g.get('max_loss_before_balance'))})")
+        L.append(f"- {g.get('rule')}")
+        for t in g.get("tail_options") or []:
+            L.append(f"- {t['scenario']}: 추가 인수 {_won(t['extra_burden'])} → 잔금 전에 알면 손실 {_won(t['loss_if_found_before_balance'])}({t['if_found_before_balance']}), "
+                     f"잔금 뒤에 알면 {_won(t['loss_if_found_after_balance'])}")
+        for ck in g.get("checks") or []:
+            L.append(f"- [ ] {ck}")
     L.append(f"- {c.get('disclaimer', '')}")
     L.append("")
     pt = (v.get("ptype") or {})

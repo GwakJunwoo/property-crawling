@@ -34,6 +34,13 @@ description: 경매 실패 케이스·인수 리스크·자금/한도를 맡는 
 4. **추가 프리미엄**: 규칙 기반 프리미엄(WARN 1%p, REVIEW 3%p)으로 부족하다고 볼 근거가 있으면 `extra_premium`(0~0.10)을 요구하고 이유를 적는다. 근거 없는 보수성은 넣지 않는다.
 5. **실패 사례 대조**: failure_cases 에 없는 새 실패 유형을 발견하면 `new_failure_case` 로 제안한다(사람이 라이브러리에 추가).
 
+
+## 검증·해소 규칙(코드가 강제, 리뷰 2026-12-07)
+- `verified: true` 는 자기신고로 인정되지 않는다. 인용마다 실제로 검증 도구(TaxDoctor `verify_citations`·`get_article`, korean-law `verify_citations`·원문 조회)를 부르고, 그 결과를 `runs/<key>/raw/citation_checks.json` 의 `checks[]` 에 `{"id", "ok": true|false, "tool", "checked_at", "response_excerpt"}` 로 남긴다(id 는 인용 id 와 글자 그대로 같게). 기록에 없는 인용으로는 아무것도 해소되지 않는다.
+- 인용 0건인 `resolved_findings` 는 거부된다.
+- 권리·인수액 계열 REVIEW(RADAR_BURDEN_UNDERSTATED, DIVIDEND_DEMAND_UNVERIFIED, TAIL_EXCEEDS_CASH, UNDERTAKING_TAIL_EXCEEDS_CASH, OPPOSABILITY_DISAGREE, DISTRIBUTION_UNMATCHED, BASELINE_MISMATCH, RIGHT_MARK_DISAGREE, AGENT_CONFLICT, UNDERTAKING_PARTY_MISMATCH, BURDEN_RESOLVED_BY_UNDERTAKING)는 에이전트가 해소할 수 없다. 사람이 원문을 보고 `raw/human_checks.json` 에 적어야 한다. 너는 무엇을 어떤 문서로 확인하면 되는지 `required_checks` 에 정확히 쓴다.
+- 권리별 결론은 `rights_conclusions: [{"right": "2023-09-18 임차권설정", "conclusion": "인수|소멸|불확실", "basis": "…"}]` 로 남긴다. 다른 에이전트와 '인수'/'소멸'이 갈리면 코드가 AGENT_CONFLICT 를 올린다.
+
 ## 출력: `runs/<key>/opinions/risk_manager.json`
 ```json
 {

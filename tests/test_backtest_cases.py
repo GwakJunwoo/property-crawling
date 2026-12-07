@@ -70,9 +70,10 @@ def tenants(r, name, move_in, deposit, dividend, unpaid, assumed, **extra):
     return r
 
 
-def senior_jeonse(r, amount):
+def senior_jeonse(r, amount, holder=None):
     r["get_registry_summary"]["registry"][1]["entries"].insert(
-        0, {"rank": "2", "date": "2022-06-20", "right": "전세권설정", "amount_won": amount, "mark": "소멸"})
+        0, {"rank": "2", "date": "2022-06-20", "right": "전세권설정", "amount_won": amount, "mark": "소멸",
+            **({"holder": holder} if holder else {})})
     return r
 
 
@@ -119,7 +120,7 @@ def test_unverified_dividend_demand_is_review_not_silent():
 
 def test_2010ma900_dual_status_residual_recomputed():
     """대법원 2010마900: 전세권으로 배당받고 남은 보증금은 임차인 지위로 대항. 경매레이더 0 판정이어도 재계산."""
-    r = senior_jeonse(tenants(clean_raw(), "D", "2022-06-22", 90_000_000, 60_000_000, 30_000_000, 0), 90_000_000)
+    r = senior_jeonse(tenants(clean_raw(), "D", "2022-06-22", 90_000_000, 60_000_000, 30_000_000, 0), 90_000_000, "D")
     d, kills, reviews = run(r)
     assert d.verdict == "패스" and "ASSUMED_BURDEN" in kills and "RADAR_BURDEN_UNDERSTATED" in reviews
     # 같은 사람의 전세금과 임차보증금은 꼬리에서 한 번만
@@ -127,11 +128,17 @@ def test_2010ma900_dual_status_residual_recomputed():
 
 
 def test_2009da40790_senior_jeonse_tail_flagged():
-    """대법원 2009다40790: 임차인으로만 배당요구 → 최선순위 전세권 인수. 지금은 REVIEW(조건부)까지(P1에서 강화)."""
-    r = senior_jeonse(tenants(clean_raw(), "C", "2022-06-22", 90_000_000, 69_000_000, 0, 0), 90_000_000)
-    d, _, reviews = run(r)
-    assert d.verdict == "조건부"
-    assert {"RIGHT_MARK_DISAGREE", "TAIL_EXCEEDS_CASH", "DIVIDEND_DEMAND_UNVERIFIED"} <= reviews
+    """대법원 2009다40790: 임차인으로만 배당요구 → 최선순위 전세권 인수.
+    리뷰 P0-1(더 나쁜 쪽 원칙): 재계산상 선순위 전세권은 경매레이더 '소멸' 표시여도 KILL. 사람 확인 파일로만 해소."""
+    r = senior_jeonse(tenants(clean_raw(), "C", "2022-06-22", 90_000_000, 69_000_000, 0, 0), 90_000_000, "C")
+    d, kills, reviews = run(r)
+    assert d.verdict == "패스" and "RECOMPUTED_ASSUMED_RIGHT" in kills
+    assert {"RIGHT_MARK_DISAGREE", "DIVIDEND_DEMAND_UNVERIFIED"} <= reviews
+    # 사람이 원문으로 '소멸'을 확인해 기록하면 KILL 이 풀리고 조건부로 돌아온다
+    r["rights_manual"] = {"rights": [{"date": "2022-06-20", "right": "전세권", "conclusion": "소멸",
+                                      "basis": "전세권자로서 배당요구", "document": "문건접수내역 2026-03-02"}]}
+    d2, kills2, _ = run(r)
+    assert "RECOMPUTED_ASSUMED_RIGHT" not in kills2 and d2.verdict == "조건부"
 
 
 def test_hug_subrogated_fraud_villa_killed():
