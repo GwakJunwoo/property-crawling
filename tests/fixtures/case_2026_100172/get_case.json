@@ -1,0 +1,37 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:37",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002102026013010017211?from=ai_mcp",
+ "case": {
+  "case_no": "2026타경100172",
+  "court": "서울중앙지방법원",
+  "item_no": 1,
+  "address": "서울특별시 관악구 신림동 1421-1 신림큐브 5층507호",
+  "property_type": "아파트",
+  "appraisal_price": 136000000,
+  "min_bid_price": 69632000,
+  "sale_date": "2026-12-15",
+  "status": "진행 중",
+  "area_m2": 13,
+  "min_price_ratio": 0.51,
+  "fail_count": 3,
+  "last_result": null,
+  "rights_badge": "안전"
+ },
+ "risk_flags": [],
+ "appraisal_points": {
+  "items": [
+   {
+    "item": "이용상태",
+    "text": "대상물건은 기준시점 현재 아파트(도시형생활주택) 등으로 이용 중임."
+   },
+   {
+    "item": "토지이용계획 및 제한상태",
+    "text": "도시지역 , 일반상업지역 , 지구단위계획구역(2024-04-11) , 토지거래계약에관한 허가구역(2025-10-15)"
+   }
+  ]
+ }
+}

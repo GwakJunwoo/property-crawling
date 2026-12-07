@@ -1,0 +1,98 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:55",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002402026013050144211?from=ai_mcp",
+ "_note": "경매레이더 커넥터 응답에서 분석에 쓰는 필드만 옮김(2026-12-07 수집)",
+ "state": "ready",
+ "case": {
+  "case_no": "2026타경501442",
+  "court": "인천지방법원",
+  "item_no": 1,
+  "address": "인천광역시 서구 청라동 162-22 청라에일린의뜰 3층318호",
+  "property_type": "오피스텔",
+  "appraisal_price": 81000000,
+  "min_bid_price": 39690000,
+  "sale_date": "2026-12-10",
+  "status": "진행 중"
+ },
+ "estimate": {
+  "estimated_market_value": 74245625,
+  "min_bid_price": 39690000,
+  "appraisal_price": 81000000,
+  "real_trade_average": 85830000,
+  "real_trade_complex": "청라 에일린의뜰",
+  "level": "크게 저평가",
+  "value_score": 82,
+  "as_of": "2026-11-12"
+ },
+ "value_range": {
+  "low": 71520000,
+  "high": 77480000,
+  "confidence": "낮음"
+ },
+ "estimate_methods": [
+  {
+   "method": "같은 단지 동일면적 실거래",
+   "value": 74500000,
+   "samples": 3
+  }
+ ],
+ "comparable_trades": [
+  {
+   "area_m2": 32.51,
+   "floor": 11,
+   "traded_month": "2026-10",
+   "price": 74500000
+  },
+  {
+   "area_m2": 32.51,
+   "floor": 9,
+   "traded_month": "2026-08",
+   "price": 73500000
+  },
+  {
+   "area_m2": 32.51,
+   "floor": 10,
+   "traded_month": "2026-01",
+   "price": 75000000
+  }
+ ],
+ "judgments": [
+  {
+   "code": "VX-C",
+   "judge": "실거래 비교기",
+   "result": "참고",
+   "finding": "실거래 6건 · 평균 8,583만원",
+   "facts": [
+    {
+     "label": "표본",
+     "value": "6건"
+    },
+    {
+     "label": "평균",
+     "value": "8,583만원"
+    },
+    {
+     "label": "범위",
+     "value": "6,000만원 ~ 15,500만원"
+    },
+    {
+     "label": "면적대",
+     "value": "28.5~36.3㎡"
+    },
+    {
+     "label": "최근 거래",
+     "value": "202609"
+    }
+   ]
+  },
+  {
+   "code": "VX-N",
+   "judge": "실매물 호가 비교기",
+   "result": "해당 자료 없음"
+  }
+ ]
+}

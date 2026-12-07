@@ -1,0 +1,65 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:37",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002102026013010017211?from=ai_mcp",
+ "state": "ready",
+ "case": {
+  "case_no": "2026타경100172",
+  "court": "서울중앙지방법원",
+  "item_no": 1,
+  "address": "서울특별시 관악구 신림동 1421-1 신림큐브 5층507호",
+  "property_type": "아파트",
+  "appraisal_price": 136000000,
+  "min_bid_price": 69632000,
+  "sale_date": "2026-12-15",
+  "status": "진행 중"
+ },
+ "schedule": [
+  {
+   "date": "2026-09-01",
+   "kind": "매각기일",
+   "result": "유찰",
+   "min_bid_price": 136000000
+  },
+  {
+   "date": "2026-10-06",
+   "kind": "매각기일",
+   "result": "유찰",
+   "min_bid_price": 108800000
+  },
+  {
+   "date": "2026-11-10",
+   "kind": "매각기일",
+   "result": "유찰",
+   "min_bid_price": 87040000
+  },
+  {
+   "date": "2026-12-15",
+   "kind": "매각기일",
+   "result": "진행",
+   "min_bid_price": 69632000
+  }
+ ],
+ "sale_spec_remarks": [
+  {
+   "field": "비고",
+   "text": "신청채권자로부터 우선변제권만 주장하고 대항력을 포기하여, 임대차보증금반환채권 전액을 변제받지 못하더라도 매수인에 대한 잔존 임대차보증금반환청구권을 포기하고 임차권등기 말소하는 것에 동의한다는 확약서(2026.4.13.자)가 제출됨"
+  }
+ ],
+ "status_survey": {
+  "occupancy": [
+   {
+    "relation": "미상",
+    "tenant_count": 0
+   }
+  ]
+ },
+ "case_dates": {
+  "case_received": "20260123",
+  "auction_started": "20260126",
+  "dividend_demand_deadline": "20260420"
+ }
+}

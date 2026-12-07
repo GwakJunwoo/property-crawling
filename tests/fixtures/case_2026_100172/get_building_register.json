@@ -1,0 +1,30 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:37",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002102026013010017211?from=ai_mcp",
+ "case": {
+  "case_no": "2026타경100172",
+  "court": "서울중앙지방법원",
+  "item_no": 1,
+  "address": "서울특별시 관악구 신림동 1421-1 신림큐브 5층507호",
+  "property_type": "아파트",
+  "appraisal_price": 136000000,
+  "min_bid_price": 69632000,
+  "sale_date": "2026-12-15",
+  "status": "진행 중"
+ },
+ "building": {
+  "name": "신림큐브",
+  "main_use": "공동주택",
+  "use_approval_date": "2015-04-22",
+  "age_years": 11,
+  "households": 96,
+  "floors_above": 10
+ },
+ "violation": {
+  "state": "판정 자료 없음"
+ }
+}

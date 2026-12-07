@@ -1,0 +1,118 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:37",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002102026013010017211?from=ai_mcp",
+ "case": {
+  "case_no": "2026타경100172",
+  "court": "서울중앙지방법원",
+  "item_no": 1,
+  "address": "서울특별시 관악구 신림동 1421-1 신림큐브 5층507호",
+  "property_type": "아파트",
+  "appraisal_price": 136000000,
+  "min_bid_price": 69632000,
+  "sale_date": "2026-12-15",
+  "status": "진행 중"
+ },
+ "location": [
+  {
+   "topic": "전철역",
+   "finding": "1.2km 내 전철역 6곳",
+   "nearest": [
+    {
+     "name": "신림역 신림선",
+     "distance_m": 232
+    },
+    {
+     "name": "신림역",
+     "distance_m": 255
+    },
+    {
+     "name": "당곡역 신림선",
+     "distance_m": 651
+    }
+   ]
+  },
+  {
+   "topic": "학교",
+   "finding": "도보권 학교 9곳",
+   "nearest": [
+    {
+     "name": "서울당곡초등학교",
+     "kind": "초등학교",
+     "distance_m": 530
+    },
+    {
+     "name": "신관중학교",
+     "kind": "중학교",
+     "distance_m": 634
+    },
+    {
+     "name": "당곡고등학교",
+     "kind": "고등학교",
+     "distance_m": 712
+    }
+   ]
+  },
+  {
+   "topic": "학원가",
+   "finding": "700m 내 학원 53곳",
+   "nearest": []
+  },
+  {
+   "topic": "공공기관",
+   "finding": "1km 내 공공기관 11곳",
+   "nearest": [
+    {
+     "name": "신림지구대",
+     "distance_m": 208
+    }
+   ]
+  },
+  {
+   "topic": "병원",
+   "finding": "종합병원 2곳 인접",
+   "nearest": [
+    {
+     "name": "에이치플러스양지병원",
+     "kind": "종합병원",
+     "distance_m": 142
+    }
+   ]
+  },
+  {
+   "topic": "버스정류장",
+   "finding": "800m 내 정류장 90곳",
+   "nearest": [
+    {
+     "name": "관악우체국",
+     "distance_m": 127
+    }
+   ]
+  },
+  {
+   "topic": "기피시설",
+   "finding": "반경 2km 내 등록된 기피시설이 확인되지 않았습니다",
+   "nearest": []
+  },
+  {
+   "topic": "상가·편의시설",
+   "finding": "500m 내 점포 21곳",
+   "nearest": [
+    {
+     "name": "세븐일레븐",
+     "distance_m": 36
+    }
+   ]
+  }
+ ],
+ "parks": [
+  {
+   "name": "색동",
+   "kind": "어린이공원",
+   "distance_m": 114
+  }
+ ]
+}

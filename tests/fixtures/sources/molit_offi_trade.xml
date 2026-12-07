@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<response><header><resultCode>000</resultCode><resultMsg>OK</resultMsg></header><body><items>
+<item><buildYear>2011</buildYear><dealAmount>7,450</dealAmount><dealDay>12</dealDay><dealMonth>10</dealMonth><dealYear>2026</dealYear><excluUseAr>32.51</excluUseAr><floor>11</floor><jibun>162-22</jibun><offiNm>청라에일린의뜰</offiNm><sggCd>28260</sggCd><umdNm>청라동</umdNm><cdealType> </cdealType></item>
+<item><buildYear>2011</buildYear><dealAmount>7,100</dealAmount><dealDay>3</dealDay><dealMonth>9</dealMonth><dealYear>2026</dealYear><excluUseAr>32.51</excluUseAr><floor>5</floor><jibun>162-22</jibun><offiNm>청라에일린의뜰</offiNm><sggCd>28260</sggCd><umdNm>청라동</umdNm><cdealType></cdealType></item>
+<item><buildYear>2011</buildYear><dealAmount>9,900</dealAmount><dealDay>3</dealDay><dealMonth>9</dealMonth><dealYear>2026</dealYear><excluUseAr>32.51</excluUseAr><floor>7</floor><jibun>162-22</jibun><offiNm>청라에일린의뜰</offiNm><sggCd>28260</sggCd><umdNm>청라동</umdNm><cdealType>O</cdealType></item>
+<item><buildYear>2015</buildYear><dealAmount>12,000</dealAmount><dealDay>1</dealDay><dealMonth>8</dealMonth><dealYear>2026</dealYear><excluUseAr>59.9</excluUseAr><floor>3</floor><jibun>1</jibun><offiNm>다른오피스텔</offiNm><sggCd>28260</sggCd><umdNm>청라동</umdNm></item>
+<item><buildYear>2015</buildYear><dealAmount>6,500</dealAmount><dealDay>1</dealDay><dealMonth>8</dealMonth><dealYear>2026</dealYear><excluUseAr>33.0</excluUseAr><floor>3</floor><jibun>9</jibun><offiNm>가정오피스텔</offiNm><sggCd>28260</sggCd><umdNm>가정동</umdNm></item>
+</items><numOfRows>1000</numOfRows><pageNo>1</pageNo><totalCount>5</totalCount></body></response>

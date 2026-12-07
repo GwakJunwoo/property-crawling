@@ -1,0 +1,40 @@
+# 입지 점수 가중치·곡선. 전략별로 무엇이 중요한지가 다르다.
+weights:
+  임대:      {subway: 0.35, bus: 0.10, amenity: 0.15, hospital: 0.05, school: 0.05, academy: 0.05, park: 0.05}
+  실거주:    {subway: 0.25, bus: 0.05, amenity: 0.10, hospital: 0.10, school: 0.25, academy: 0.15, park: 0.10}
+  단기매도:  {subway: 0.30, bus: 0.05, amenity: 0.10, hospital: 0.05, school: 0.20, academy: 0.15, park: 0.05}
+
+curves:
+  subway_dist:   {good: 300, bad: 1200}
+  subway_count_target: 3
+  school_dist:   {good: 300, bad: 1000}
+  academy_count_target: 50
+  hospital_dist: {good: 500, bad: 3000}
+  bus_count_target: 20
+  amenity_count_target: 15
+  park_dist:     {good: 200, bad: 1000}
+
+avoid_facilities:
+  per_facility_points: 4      # 반경 안쪽 끝(거리 0)일 때 시설 1곳당 감점
+  cap_points: 30
+  radius_m:                   # 이 거리 밖이면 감점 없음
+    장례: 1000
+    화장: 1500
+    봉안: 1000
+    묘지: 500
+    폐기물: 1500
+    축사: 1000
+    양돈: 2000
+    여관: 150
+    모텔: 150
+    여인숙: 150
+    기타: 500
+  kind_weights:
+    임대:     {장례: 1.5, 화장: 2.0, 폐기물: 2.0, 축사: 1.5, 양돈: 2.0, 여관: 0.5, 모텔: 0.5, 여인숙: 0.5, 기타: 1.0}
+    실거주:   {장례: 2.0, 화장: 2.5, 폐기물: 2.5, 축사: 2.0, 양돈: 2.5, 여관: 1.0, 모텔: 1.0, 여인숙: 1.0, 기타: 1.0}
+    단기매도: {장례: 2.0, 화장: 2.5, 폐기물: 2.5, 축사: 2.0, 양돈: 2.5, 여관: 0.8, 모텔: 0.8, 여인숙: 0.8, 기타: 1.0}
+
+power:
+  tower_in_parcel: 25
+  line_near_m: 100
+  line_near: 10

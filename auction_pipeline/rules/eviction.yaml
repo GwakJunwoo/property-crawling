@@ -1,0 +1,54 @@
+# 명도 난이도 매트릭스. 점유자 유형별 인도명령 가능성·지렛대·예상 기간(개월).
+# 기간은 실무 관행에 기반한 '가정'이다. 트랙레코드가 쌓이면 실제 명도 기간으로 보정한다.
+# months: [낙관, 기본, 비관]  — 기간은 잔금 납부일부터 인도까지
+classes:
+  소유자_채무자:
+    label: 소유자(채무자) 점유
+    inducement_order: 가능        # 민사집행법 제136조 인도명령 대상
+    leverage: 낮음 — 배당이 없거나 채권자에게 가므로 협상 유인이 약함. 이사비 협의 또는 강제집행
+    difficulty: 중
+    months: [1, 3, 5]
+  대항력_전액배당:
+    label: 대항력 있는 임차인(보증금 전액 배당 예상)
+    inducement_order: 가능
+    leverage: 높음 — 배당금을 받으려면 낙찰자의 명도확인서가 필요
+    difficulty: 하
+    months: [1, 2, 3]
+  대항력_일부배당_인수:
+    label: 대항력 있는 임차인(배당 부족분을 낙찰자가 인수)
+    inducement_order: 불가        # 보증금 반환 전까지 낙찰자에게 대항
+    leverage: 없음 — 잔여 보증금을 돌려줘야 나간다
+    difficulty: 최상
+    months: [3, 6, 12]
+  대항력_확약해소:
+    label: 대항력 임차권자(확약·포기로 낙찰자 부담 해소 판정)
+    inducement_order: 확인필요    # 확약 효력과 실제 점유 여부에 따라 달라짐
+    leverage: 낮음 — 배당 못 받는 금액이 커서 협조 동기가 약할 수 있음
+    difficulty: 상
+    months: [2, 4, 8]
+  무대항_배당있음:
+    label: 대항력 없는 임차인(배당 받음)
+    inducement_order: 가능
+    leverage: 높음 — 배당 수령에 명도확인서 필요
+    difficulty: 하
+    months: [1, 2, 3]
+  무대항_배당없음:
+    label: 대항력 없는 임차인(배당 없음/불확실)
+    inducement_order: 가능
+    leverage: 낮음 — 받을 돈이 없어 버틸 유인. 이사비 협의 또는 강제집행
+    difficulty: 중상
+    months: [2, 3, 6]
+  유치권_주장자:
+    label: 유치권 주장 점유자
+    inducement_order: 다툼        # 인도명령에서 유치권 성립 여부가 다퉈짐
+    leverage: 없음
+    difficulty: 최상
+    months: [6, 12, 24]
+  미상:
+    label: 점유자 미상
+    inducement_order: 확인필요
+    leverage: 알 수 없음
+    difficulty: 상
+    months: [2, 4, 8]
+
+difficulty_rank: {하: 1, 중: 2, 중상: 3, 상: 4, 최상: 5}

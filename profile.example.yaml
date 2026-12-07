@@ -1,0 +1,20 @@
+# 내 투자 조건. profile.yaml 로 복사해서 채운다(profile.yaml 은 git 에 올리지 않음).
+cash_available: 50000000      # 입찰·잔금·비용에 쓸 수 있는 현금(원)
+loan_ltv: 0.40                # 경락잔금대출 가정 LTV(낙찰가 기준) — 규제지역이면 낮게
+loan_cap: null                # 대출 절대 한도(원)
+loan_rate: 0.05
+holding_months: 6
+houses_owned: 0               # 낙찰 전 보유 주택 수(취득세 중과는 세무사 agent 가 확인)
+target_return: 0.15           # 총투자 대비 요구 수익률(세후 반영은 세무사 agent 의 gain_tax_rate)
+value_haircut: 0.05           # 적정가치에 거는 추가 할인
+repair_cost: 0
+misc_cost_rate: 0.01          # 법무·등기 등
+exit_cost_rate: 0.005         # 매도 중개보수 등
+max_assumed_burden: 0         # 떠안을 수 있는 인수금액 한도(원)
+allow_share_sale: false
+allow_special_rights: false
+min_location_score: 40
+strategy: 임대                # 임대 | 실거주 | 단기매도
+# extras (선택)
+# entity: 개인                # 개인 | 법인
+# acq_tax_rate: 0.011         # 직접 지정 시(세무사 agent 검증값이 있으면 그것이 우선)

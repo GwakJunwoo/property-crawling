@@ -1,0 +1,83 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 11:17",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002402026013050004211?from=ai_mcp",
+ "_note": "경매레이더 커넥터 응답에서 분석에 쓰는 필드만 옮김(2026-12-07 수집)",
+ "state": "ready",
+ "case": {
+  "case_no": "2026타경500042",
+  "court": "인천지방법원",
+  "item_no": 1,
+  "address": "인천광역시 남동구 만수동 921-18 1층101호",
+  "property_type": "연립주택,다세대,빌라",
+  "appraisal_price": 76000000,
+  "min_bid_price": 37240000,
+  "sale_date": "2027-01-18",
+  "status": "진행 중"
+ },
+ "baseline": {
+  "date": "2022-09-22",
+  "basis": "압류 (매각물건명세서 최선순위)"
+ },
+ "owners": [
+  {
+   "type": "소유자",
+   "name": "권O만",
+   "share": "단독소유"
+  }
+ ],
+ "registry": [
+  {
+   "section": "갑구",
+   "entries": [
+    {
+     "rank": "10",
+     "date": "2022-09-22",
+     "right": "압류",
+     "holder": "국",
+     "mark": "말소기준"
+    },
+    {
+     "rank": "11",
+     "date": "2022-09-26",
+     "right": "가압류",
+     "holder": "주택도시보증공사",
+     "amount_won": 2071000000,
+     "mark": "소멸"
+    },
+    {
+     "rank": "12",
+     "date": "2025-03-19",
+     "right": "압류",
+     "holder": "국",
+     "mark": "소멸"
+    },
+    {
+     "rank": "13",
+     "date": "2026-01-06",
+     "right": "강제경매개시결정",
+     "holder": "서울보증보험 주식회사",
+     "mark": "소멸"
+    }
+   ]
+  },
+  {
+   "section": "을구",
+   "entries": [
+    {
+     "rank": "9",
+     "date": "2021-11-16",
+     "right": "임차권설정",
+     "holder": "한국토지주택공사",
+     "amount_won": 71000000,
+     "mark": "인수",
+     "lease_move_in": "2019-07-25",
+     "lease_fixed_date": "2019-06-17"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,77 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:37",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002102026013010017211?from=ai_mcp",
+ "case": {
+  "case_no": "2026타경100172",
+  "court": "서울중앙지방법원",
+  "item_no": 1,
+  "address": "서울특별시 관악구 신림동 1421-1 신림큐브 5층507호",
+  "property_type": "아파트",
+  "appraisal_price": 136000000,
+  "min_bid_price": 69632000,
+  "sale_date": "2026-12-15",
+  "status": "진행 중"
+ },
+ "similar_sold": [
+  {
+   "sold_date": "2026.10.14",
+   "appraisal_price": 190000000,
+   "sold_price": 149910000,
+   "sold_to_appraisal_pct": 78.9,
+   "fail_count_before_sale": 4
+  },
+  {
+   "sold_date": "2026.10.14",
+   "appraisal_price": 140000000,
+   "sold_price": 107272000,
+   "sold_to_appraisal_pct": 76.6,
+   "fail_count_before_sale": 5
+  },
+  {
+   "sold_date": "2026.03.18",
+   "appraisal_price": 151000000,
+   "sold_price": 101667555,
+   "sold_to_appraisal_pct": 67.3,
+   "fail_count_before_sale": 5
+  },
+  {
+   "sold_date": "2025.12.04",
+   "appraisal_price": 124000000,
+   "sold_price": 121675000,
+   "sold_to_appraisal_pct": 98.1,
+   "fail_count_before_sale": 4
+  },
+  {
+   "sold_date": "2025.12.02",
+   "appraisal_price": 173000000,
+   "sold_price": 164485000,
+   "sold_to_appraisal_pct": 95.1,
+   "fail_count_before_sale": 4
+  },
+  {
+   "sold_date": "2025.08.26",
+   "appraisal_price": 130000000,
+   "sold_price": 110113000,
+   "sold_to_appraisal_pct": 84.7,
+   "fail_count_before_sale": 4
+  },
+  {
+   "sold_date": "2025.04.17",
+   "appraisal_price": 155000000,
+   "sold_price": 103830000,
+   "sold_to_appraisal_pct": 67.0,
+   "fail_count_before_sale": 4
+  },
+  {
+   "sold_date": "2025.03.13",
+   "appraisal_price": 138000000,
+   "sold_price": 119419127,
+   "sold_to_appraisal_pct": 86.5,
+   "fail_count_before_sale": 5
+  }
+ ]
+}

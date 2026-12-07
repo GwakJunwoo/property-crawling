@@ -63,3 +63,24 @@ python main.py info
 ## ⚠️ 주의사항
 - 일부 사이트는 동적 페이지로 구성되어 있어 Selenium 사용이 필요합니다.
 - 사이트 구조 변경 시 크롤링 코드 수정이 필요할 수 있습니다.
+
+<br/>
+
+## 🧠 경매 멀티 에이전트 파이프라인 (`auction_pipeline/`)
+경매 물건 탐색 → 적정가치·입지·서류위험 분석 → 변호사·공인중개사·리스크 관리자·세무사 겸 회계사 agent 검토 → 판정(입찰/조건부/패스)과 **내 조건으로 역산한 입찰상한** → 트랙레코드 원장까지 한 파이프라인으로 돈다. 설계는 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+```bash
+pip install -r requirements.txt
+cp profile.example.yaml profile.yaml        # 가용현금·보유주택수·전략 등 채우기
+python -m auction_pipeline collect 2026타경100172 --court 서울중앙지방법원
+python -m auction_pipeline analyze runs/서울중앙지방법원_2026타경100172_1
+python -m auction_pipeline decide  runs/서울중앙지방법원_2026타경100172_1 --record
+python -m pytest -q tests
+```
+
+Claude Code 에서는 `auction-analyze` 스킬이 위 단계와 agent 병렬 호출을 대신한다. 연결할 것:
+- MCP: `.mcp.json`(경매레이더·korean-law·TaxDoctor). korean-law 는 `LAW_OC` 환경변수(선택).
+- 플러그인: `claude plugin marketplace add chrisryugj/korean-law-mcp && claude plugin install korean-law@korean-law-marketplace`, `claude plugin marketplace add GwakJunwoo/finance-ai-skills && claude plugin install tax@finance-ai-skills accounting@finance-ai-skills`
+- k-skill: `npx --yes skills add NomaDamas/k-skill --all -g`
+
+> 경매레이더 예상 범위는 예상이며 낙찰가를 보장하지 않는다. 입찰상한은 예상낙찰가가 아니라 본인 조건의 최대치다. 투자 권유·법률/세무 자문이 아니다.

@@ -1,0 +1,79 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 10:55",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002402026013050144211?from=ai_mcp",
+ "_note": "경매레이더 커넥터 응답에서 분석에 쓰는 필드만 옮김(2026-12-07 수집)",
+ "state": "ready",
+ "case": {
+  "case_no": "2026타경501442",
+  "court": "인천지방법원",
+  "item_no": 1,
+  "address": "인천광역시 서구 청라동 162-22 청라에일린의뜰 3층318호",
+  "property_type": "오피스텔",
+  "appraisal_price": 81000000,
+  "min_bid_price": 39690000,
+  "sale_date": "2026-12-10",
+  "status": "진행 중"
+ },
+ "baseline": {
+  "date": "2022-08-26",
+  "basis": "압류 (매각물건명세서 최선순위)"
+ },
+ "owners": [
+  {
+   "type": "소유자",
+   "name": "박O현",
+   "share": "단독소유"
+  }
+ ],
+ "registry": [
+  {
+   "section": "갑구",
+   "entries": [
+    {
+     "rank": "6",
+     "date": "2022-08-26",
+     "right": "압류",
+     "holder": "국",
+     "mark": "말소기준"
+    },
+    {
+     "rank": "7",
+     "date": "2025-03-13",
+     "right": "압류",
+     "mark": "소멸"
+    },
+    {
+     "rank": "8",
+     "date": "2025-05-12",
+     "right": "압류",
+     "mark": "소멸"
+    },
+    {
+     "rank": "9",
+     "date": "2026-02-20",
+     "right": "강제경매개시결정",
+     "holder": "주택도시보증공사",
+     "mark": "소멸"
+    }
+   ]
+  },
+  {
+   "section": "을구",
+   "entries": [
+    {
+     "rank": "5",
+     "date": "2023-09-18",
+     "right": "임차권설정",
+     "holder": "성O경",
+     "amount_won": 107000000,
+     "mark": "소멸",
+     "lease_move_in": "2021-06-30"
+    }
+   ]
+  }
+ ]
+}

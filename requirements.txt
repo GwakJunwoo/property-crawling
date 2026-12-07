@@ -1,0 +1,3 @@
+# auction_pipeline (분석 엔진). 크롤러 의존성은 courtAuction/requirements.txt
+PyYAML>=6.0
+pytest>=8.0

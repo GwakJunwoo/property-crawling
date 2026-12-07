@@ -1,0 +1,74 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 11:17",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002402026013050004211?from=ai_mcp",
+ "_note": "경매레이더 커넥터 응답에서 분석에 쓰는 필드만 옮김(2026-12-07 수집)",
+ "state": "ready",
+ "case": {
+  "case_no": "2026타경500042",
+  "court": "인천지방법원",
+  "item_no": 1,
+  "address": "인천광역시 남동구 만수동 921-18 1층101호",
+  "property_type": "연립주택,다세대,빌라",
+  "appraisal_price": 76000000,
+  "min_bid_price": 37240000,
+  "sale_date": "2027-01-18",
+  "status": "진행 중"
+ },
+ "schedule": [
+  {
+   "date": "2026-10-28",
+   "kind": "매각기일",
+   "result": "유찰",
+   "min_bid_price": 76000000
+  },
+  {
+   "date": "2026-11-27",
+   "kind": "매각기일",
+   "result": "유찰",
+   "min_bid_price": 53200000
+  },
+  {
+   "date": "2027-01-18",
+   "kind": "매각기일",
+   "result": "진행",
+   "min_bid_price": 37240000
+  },
+  {
+   "date": "2027-01-25",
+   "kind": "매각결정기일",
+   "result": "진행"
+  }
+ ],
+ "sale_spec_remarks": [
+  {
+   "field": "매각으로 소멸되지 않는 권리",
+   "text": "매수인에게 대항할 수 있는 을구 9번 임차권등기(다만,서울보증보험주식회사의 말소동의 확약서가 제출됨)"
+  }
+ ],
+ "status_survey": {
+  "survey_date": "2026년01월16일 2026년01월19일",
+  "property_status": "본건은 빌라주거지역에 위치함",
+  "occupancy": [
+   {
+    "relation": "미상",
+    "tenant_count": 0
+   }
+  ]
+ },
+ "interested_parties_roles": [
+  "채권자(서울보증보험)",
+  "채무자겸소유자",
+  "임차인(서울보증보험 대위)",
+  "가압류권자(주택도시보증공사)",
+  "임차권자(한국토지주택공사)"
+ ],
+ "case_dates": {
+  "case_received": "20260105",
+  "auction_started": "20260106",
+  "dividend_demand_deadline": "20260402"
+ }
+}
