@@ -46,5 +46,10 @@ description: 부동산 경매 물건 탐색부터 최종 판정·입찰상한 �
 - 출처는 '경매레이더'로 밝히고 detail_url 을 준다.
 - 입찰 전 할 일 체크리스트와 report.md 경로.
 
+## 7-1. 입찰표 검증(입찰표를 쓰기 직전, 반드시)
+사용자가 입찰가·보증금을 정하면 `python -m auction_pipeline bidcheck runs/<key> --bid N --deposit N [--bid-date YYYY-MM-DD]` 를 돌린다.
+오류가 하나라도 있으면 "이대로 내면 안 된다"고 먼저 말한다(자릿수 실수·실행상한 초과·보증금 부족·패스 물건). 오류가 없어도 출력의 `verify` 인자로 경매레이더 `check_bid_sheet` 를 불러 법원 자료와 한 번 더 대조하고, 입찰가를 한글 금액(`bid_korean`)으로 다시 읽어 준다.
+배당요구 접수일을 문건접수내역에서 확인했으면 `raw/dividend_demand_manual.json`(`{"tenants":[{"name","dividend_demand_date"}]}`)에 적고 decide 를 다시 돌린다(DIVIDEND_DEMAND_UNVERIFIED 해소 또는 DIVIDEND_DEMAND_LATE 확정).
+
 ## 8. 사후(매각기일 다음 날)
 결과를 `get_court_records` 로 확인해 `python -m auction_pipeline ledger outcome --case-no … --court … [--sold --price N] --source get_court_records` 로 기록하고, `ledger summary` 로 트랙레코드(예상범위 적중률·매각확률 Brier·상한 승률)를 갱신한다.
