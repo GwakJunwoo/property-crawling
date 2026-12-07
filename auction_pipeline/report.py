@@ -6,6 +6,34 @@ def _won(x) -> str:
     return "-" if x is None else f"{int(x):,}원"
 
 
+AGENT_LABEL = {"lawyer": "변호사", "broker": "공인중개사", "risk_manager": "리스크 관리자", "tax": "세무사 겸 회계사"}
+
+
+def _source_section(st: dict) -> list[str]:
+    """원문 우선: 명세서·현황조사 원문을 그대로 → 쉬운 말 해석 → 에이전트별 쟁점."""
+    texts = (st or {}).get("texts") or []
+    if not texts:
+        return ["## 원문 (매각물건명세서·현황조사)", "- 원문 자료 없음(get_court_records 미수집). 요약만으로 판단하지 말 것.", ""]
+    L = ["## 원문 (매각물건명세서·현황조사)", f"_{st.get('note')}_", ""]
+    for t in texts:
+        L.append(f"**[{t['source']}] {t['field']}** `{t['tool']}`")
+        L.append("")
+        L.append("> " + t["text"].replace("\n", "\n> "))
+        if t.get("plain"):
+            L.append("")
+            L.append("쉬운 말로:")
+            L += [f"- {x}" for x in t["plain"]]
+        L.append("")
+    iss = st.get("agent_issues") or {}
+    if iss:
+        L.append("### 원문에 대한 에이전트별 쟁점")
+        for a, xs in iss.items():
+            L.append(f"- **{AGENT_LABEL.get(a, a)}**")
+            L += [f"  - {x}" for x in xs]
+        L.append("")
+    return L
+
+
 def _rights_section(r: dict, c: dict) -> list[str]:
     """권리분석 — 리포트의 중심. 말소기준 → 권리별 인수/소멸 → 점유자·명도 → 시나리오별 손실없는 상한."""
     if not r:
@@ -69,6 +97,7 @@ def render(d: dict) -> str:
     for r in d["reasons"]:
         L.append(f"- {r}")
     L.append("")
+    L += _source_section(d.get("source_texts") or {})
     L += _rights_section(d.get("rights") or {}, c)
     L.append("## 입찰가")
     rng = m.get("estimate_range") or {}

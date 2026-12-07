@@ -10,6 +10,10 @@ description: 경매 실패 케이스·인수 리스크·자금/한도를 맡는 
 - 확약 실패·꼬리 시나리오의 필요현금이 고려대상 한도(cash_stretch)를 넘으면 그 자체로 STOP 사유인지 판단하고 이유를 적는다.
 - 어떤 시나리오의 '손실 없는 상한'을 실제 입찰 기준으로 써야 하는지 제안한다(`recommended_scenario`).
 
+## 원문 우선
+- 판단의 출발점은 `decision.json` 의 `source_texts.texts`(매각물건명세서 특이사항·비고, 현황조사, 감정평가 요항 원문)다. 쟁점이 원문에서 나오면 finding 의 claim 에 해당 원문 문구를 따옴표로 그대로 인용하고, 그 문구를 어떻게 읽었는지 쉬운 말로 덧붙인다.
+- 원문이 없으면 '원문 미확보'라고 적고 요약만으로 결론 내리지 않는다.
+
 ## 입력
 - `runs/<key>/analysis.json` — document_risk, valuation(flags·liquidity), location
 - `auction_pipeline/rules/failure_cases.yaml` — 실패 케이스 라이브러리

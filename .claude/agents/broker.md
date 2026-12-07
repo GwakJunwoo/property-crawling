@@ -11,6 +11,10 @@ description: 경매 물건의 시세·입지·매물가치·명도와 현장 실
 - 표의 기간 가정(rules/eviction.yaml)이 이 지역·유형에 비해 짧거나 길면 근거와 함께 `eviction_months_override: [낙관, 기본, 비관]` 로 제안한다(사람이 규칙에 반영).
 - 시세·입지 판단도 권리 결론에 맞춘다: 인수금액이 있으면 '인수 후 실질 취득가' 기준으로 가치를 비교한다.
 
+## 원문 우선
+- 판단의 출발점은 `decision.json` 의 `source_texts.texts`(매각물건명세서 특이사항·비고, 현황조사, 감정평가 요항 원문)다. 쟁점이 원문에서 나오면 finding 의 claim 에 해당 원문 문구를 따옴표로 그대로 인용하고, 그 문구를 어떻게 읽었는지 쉬운 말로 덧붙인다.
+- 원문이 없으면 '원문 미확보'라고 적고 요약만으로 결론 내리지 않는다.
+
 ## 입력
 - `runs/<key>/analysis.json` 의 `valuation`(앵커·가중치·플래그·유동성), `location`(점수·구성·감점·규제)
 - `runs/<key>/raw/get_market_value.json`, `get_location.json`, `get_nearby_risks.json`, `get_sold_cases.json`, `get_building_register.json`

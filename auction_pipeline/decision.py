@@ -23,6 +23,7 @@ from datetime import date
 from pathlib import Path
 
 from .analysis import document_risk, funding, location, rights as rights_mod, valuation
+from .analysis import source_texts as source_texts_mod
 from .bundle import CaseBundle
 from .ptype import classify
 from .profile import InvestorProfile
@@ -43,6 +44,7 @@ class Decision:
     document_risk: dict
     opinions: dict
     rights: dict = field(default_factory=dict)
+    source_texts: dict = field(default_factory=dict)  # 명세서·현황조사 원문 + 쉬운 말 해석 + 에이전트 쟁점
     open_checks: list[str] = field(default_factory=list)
     resolved: list[dict] = field(default_factory=list)
     rejected_resolutions: list[dict] = field(default_factory=list)
@@ -210,6 +212,7 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
         document_risk=dr.to_dict(),
         opinions=opinions,
         rights=ra.to_dict(),
+        source_texts=source_texts_mod.build(b, opinions),
         open_checks=checks,
         resolved=resolved + [{"agent": "tax", "code": t["key"], "basis": t.get("basis")} for t in tax_applied],
         rejected_resolutions=rejected,

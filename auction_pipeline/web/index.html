@@ -65,6 +65,9 @@ td.num,th.num{text-align:right;white-space:nowrap}
 #geostatus{position:absolute;z-index:500;bottom:8px;left:8px;background:#fff;padding:4px 8px;border-radius:6px;font-size:12px;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .mapwrap{position:relative}
 svg text{font-family:inherit}
+.src blockquote{margin:4px 0 6px;padding:8px 10px;background:#fff8e6;border-left:4px solid #e0a100;white-space:pre-wrap;font-size:13px}
+.plain{background:#f3f7ff;border-radius:6px;padding:6px 10px;margin:4px 0 10px;font-size:12.5px}
+.plain ul{margin:4px 0;padding-left:18px}
 </style>
 </head>
 <body>
@@ -118,6 +121,7 @@ function hoverHtml(c) {
     <div class="row"><span>명도</span><span>${esc(ev.difficulty || "-")} · ${ev.months_optimistic ?? "-"}~${ev.months_pessimistic ?? "-"}개월</span></div>
     <div class="row"><span>입지 점수</span><span>${c.location.score ?? "-"}</span></div>
     <div class="row"><span>매각기일</span><span>${esc(c.sale_date)} (매각확률 ${c.sale_prob ?? "-"}%)</span></div>
+    ${c.remark ? `<div style="margin-top:6px;padding:5px 7px;background:#fff8e6;border-left:3px solid #e0a100;font-size:12px"><b>명세서 원문</b> ${esc(c.remark)}</div>` : ""}
   </div>`;
 }
 
@@ -148,6 +152,23 @@ function ladder(c) {
   return s + "</svg>";
 }
 
+// ---------------------------------------------------------------- 원문 우선
+function srcTexts(c) {
+  const st = c.source_texts || {}, ts = st.texts || [];
+  if (!ts.length) return '<div class="reason no">원문 자료 없음(get_court_records 미수집) — 요약만으로 판단하지 마세요.</div>';
+  const order = ["매각물건명세서", "현황조사", "임차인 판정(경매레이더)", "감정평가 요항", "안전점검(경매레이더)"];
+  const sorted = [...ts].sort((a, b) => order.indexOf(a.source) - order.indexOf(b.source));
+  const AG = {lawyer: "변호사", broker: "공인중개사", risk_manager: "리스크 관리자", tax: "세무사 겸 회계사"};
+  let h = sorted.map(t => `<div class="src"><div class="note"><b>[${esc(t.source)}] ${esc(t.field)}</b> <code>${esc(t.tool)}</code></div>
+    <blockquote>${esc(t.text)}</blockquote>
+    ${(t.plain || []).length ? `<div class="plain"><b>쉬운 말로</b><ul>${t.plain.map(p => `<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}</div>`).join("");
+  const iss = st.agent_issues || {};
+  if (Object.keys(iss).length) {
+    h += `<div class="plain"><b>원문에 대한 에이전트별 쟁점</b>${Object.entries(iss).map(([a, xs]) => `<div><b>${esc(AG[a] || a)}</b><ul>${xs.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>`;
+  }
+  return h + `<div class="note">${esc(st.note || "")}</div>`;
+}
+
 // ---------------------------------------------------------------- 상세 패널
 function panel(c) {
   const r = c.rights || {}, ev = r.eviction || {};
@@ -169,6 +190,9 @@ function panel(c) {
   </div>
   ${ladder(c)}
   ${(c.reasons || []).map(x => `<div class="reason">• ${esc(x)}</div>`).join("")}
+
+  <h3 class="core">원문 — 매각물건명세서·현황조사</h3>
+  ${srcTexts(c)}
 
   <h3 class="core">권리분석 (핵심)</h3>
   <div class="note">말소기준: 경매레이더 ${esc((r.baseline_radar || {}).date)} ${esc((r.baseline_radar || {}).basis || "")} / 등기 재계산 ${esc((r.baseline_ours || {}).date)} ${esc((r.baseline_ours || {}).right || "")} → ${r.baseline_agree ? '<span class="ok">일치</span>' : '<span class="no">불일치·확인 불가</span>'}</div>

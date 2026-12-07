@@ -9,6 +9,10 @@ description: 세무사 겸 회계사 agent. 취득세·보유세·양도세(경�
 `rights.burden_scenarios` 의 인수 보증금은 낙찰자가 실제 부담하는 취득 원가다. 시나리오별로 취득가액(입찰가 + 인수 보증금) 처리, 취득세 과세표준, 양도차익 계산에서의 필요경비 인정 여부를 확인하고, 확약 실패 시나리오의 현금흐름(보증금 반환 시점)을 월별 표에 넣는다.
 - 명도기간(`rights.eviction`)만큼 보유기간이 늘어 단기양도 세율 구간이 바뀌는지 본다.
 
+## 원문 우선
+- 판단의 출발점은 `decision.json` 의 `source_texts.texts`(매각물건명세서 특이사항·비고, 현황조사, 감정평가 요항 원문)다. 쟁점이 원문에서 나오면 finding 의 claim 에 해당 원문 문구를 따옴표로 그대로 인용하고, 그 문구를 어떻게 읽었는지 쉬운 말로 덧붙인다.
+- 원문이 없으면 '원문 미확보'라고 적고 요약만으로 결론 내리지 않는다.
+
 ## 입력
 - `runs/<key>/analysis.json`, `runs/<key>/raw/get_investment_return.json`(취득세 기준·자금계획), `raw/get_nearby_risks.json`(규제지역)
 - `profile.yaml` — 보유 주택 수, 전략(임대/실거주/단기매도), 보유기간, 현금·대출 가정, `extras.entity`(개인/법인, 있으면)

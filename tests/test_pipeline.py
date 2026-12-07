@@ -246,3 +246,20 @@ def test_undertaking_party_regex_with_registry_phrase():
     pat = re.search(r're\.search\(r"(.+?)", rem\)', src).group(1)
     m = re.search(pat, "서울보증보험 주식회사의 임차권등기 말소동의 확약서가 제출됨")
     assert m.group(1) == "서울보증보험 주식회사"
+
+
+def test_source_texts_verbatim_with_plain_explanation():
+    """명세서 비고·현황조사 원문은 글자 그대로 싣고, 쉬운 말 해석과 리포트 섹션이 붙는다."""
+    from conftest import FIX
+    from auction_pipeline.analysis import source_texts
+    from auction_pipeline.report import render
+    b = CaseBundle.load(FIX / "case_2026_501442")
+    st = source_texts.build(b, {"lawyer": {"findings": [{"claim": "확약 제출자와 등기 임차권자가 다르다"}]}})
+    spec = [t for t in st["texts"] if t["source"] == "매각물건명세서"]
+    raw = b.get("get_court_records", "sale_spec_remarks")
+    assert spec and spec[0]["text"] == raw[0]["text"]
+    assert any("확약서" in p for p in spec[0]["plain"])
+    assert st["agent_issues"]["lawyer"]
+    p = InvestorProfile(cash_available=20_000_000, loan_ltv=0.6, holding_months=6, strategy="단기매도")
+    md = render(decide(b, p, {}, TODAY).to_dict())
+    assert "## 원문 (매각물건명세서·현황조사)" in md and raw[0]["text"] in md

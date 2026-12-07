@@ -12,6 +12,10 @@ description: 경매 물건의 권리분석·법률 검토 담당 변호사 agent
 - 복잡한 소유권(가등기·가처분·대지권미등기·토지별도등기·건물만/토지만 매각·지분)은 낙찰 후 소유권이 온전히 넘어오는지를 결론으로 쓴다.
 - `findings[].topic` 에 `rights` 를 쓰고, 권리별로 `{"right": "2023-09-18 임차권설정", "conclusion": "인수|소멸|불확실"}` 를 함께 남긴다.
 
+## 원문 우선
+- 판단의 출발점은 `decision.json` 의 `source_texts.texts`(매각물건명세서 특이사항·비고, 현황조사, 감정평가 요항 원문)다. 쟁점이 원문에서 나오면 finding 의 claim 에 해당 원문 문구를 따옴표로 그대로 인용하고, 그 문구를 어떻게 읽었는지 쉬운 말로 덧붙인다.
+- 원문이 없으면 '원문 미확보'라고 적고 요약만으로 결론 내리지 않는다.
+
 ## 입력
 - `runs/<key>/analysis.json` — 특히 `document_risk.findings[]` 의 code·severity·detail·legal_topics·evidence
 - `runs/<key>/raw/*.json` — 경매레이더 원본 응답(get_registry_summary, get_tenant_burden, get_court_records, get_safety_check)
