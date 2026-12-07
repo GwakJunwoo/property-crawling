@@ -79,10 +79,13 @@ def test_tax_override_needs_verified_citation(bundle):
 
 
 def test_short_term_strategy_requires_gain_tax(bundle):
+    import copy
+    b = copy.deepcopy(bundle)  # 환금성 확인된 물건으로 가정(최근 같은 건물 거래)
+    b.raw["liquidity_manual"] = {"same_building_last_trade": "2026-10", "nearby_trades_12m": 5, "source": "test"}
     p = InvestorProfile(cash_available=10**10, strategy="단기매도")
     ops = {a: GO(a) for a in ("broker", "risk_manager", "tax")}
     ops["lawyer"] = GO("lawyer", resolved_findings=[_resolve(c) for c in LAWYER_RESOLVES])
-    d = decide(bundle, p, ops, TODAY)
+    d = decide(b, p, ops, TODAY)
     assert d.verdict == "조건부" and any("양도세" in r for r in d.reasons)
 
 
@@ -288,3 +291,17 @@ def test_deposit_text_parsed_for_tail():
     from auction_pipeline.analysis.rights import _deposit
     assert _deposit({"deposit_text": "1차:50,000,000 2차:60,000,000 3차:70,000,000"}) == 70_000_000
     assert _deposit({"deposit": 5}) == 5 and _deposit({}) is None
+
+
+def test_liquidity_gate_kills_stale_building_for_short_term(bundle):
+    """같은 건물 마지막 거래가 4년 넘게 전이면 단기매도에서 KILL, 임대 전략이면 REVIEW 로 완화."""
+    import copy
+    b = copy.deepcopy(bundle)
+    b.raw["liquidity_manual"] = {"same_building_last_trade": "2020-12", "source": "test"}
+    b.raw.get("get_market_value", {}).pop("judgments", None)          # 더 최근 거래 근거가 없다고 가정
+    b.raw.get("get_market_value", {}).pop("comparable_trades", None)
+    d = decide(b, InvestorProfile(cash_available=10**10, strategy="단기매도"), {}, TODAY)
+    assert d.verdict == "패스" and any("환금성" in r for r in d.reasons)
+    assert d.liquidity["gate"] == "KILL" and d.liquidity["months_since_same_building_trade"] >= 48
+    d2 = decide(b, InvestorProfile(cash_available=10**10, strategy="임대"), {}, TODAY)
+    assert not any(f["code"] == "LIQUIDITY_STALE" and f["severity"] == "KILL" for f in d2.document_risk["findings"])

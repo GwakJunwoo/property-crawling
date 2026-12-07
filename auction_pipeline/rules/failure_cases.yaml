@@ -96,6 +96,27 @@ rules:
     legal_topics: [민법 제269조 공유물분할, 민사집행법 제140조 공유자 우선매수권]
     checks: [공유자 우선매수 신고 여부, 공유자 구성]
 
+  LIQUIDITY_STALE:
+    title: 환금성 없음 — 같은 건물 거래가 수년째 없음
+    severity: KILL
+    story: 같은 건물 마지막 거래가 4년 이상 전이면 사려는 사람이 사실상 없다는 뜻이다. 싸게 낙찰받아도 팔지 못해 이자·관리비만 쌓이고, 결국 경매 낙찰가 수준으로 던지게 된다(단기매도 전략에서 치명적).
+    legal_topics: []
+    checks: [국토부 실거래가 공개시스템에서 같은 건물 매매 이력(최근 5년) 확인, 인근 중개사무소에 매수 문의·매물 소요기간 탐문, 월세 전환 시 수익률(보유 전략으로 바꿀지)]
+
+  LIQUIDITY_THIN:
+    title: 환금성 약함 — 거래가 드묾
+    severity: REVIEW
+    story: 같은 건물 거래가 2~4년 전이 마지막이거나 인근 거래도 적다. 매도에 수개월 이상 걸리거나 할인해야 팔릴 수 있다.
+    legal_topics: []
+    checks: [같은 건물·같은 동 최근 거래 시점과 건수 확인, 매도 소요기간 탐문, 할인 매도 시 손익 재계산]
+
+  LIQUIDITY_UNKNOWN:
+    title: 환금성 미확인 — 같은 건물 거래 시점 자료 없음
+    severity: REVIEW
+    story: 비교 실거래에 날짜가 없거나 같은 건물 거래가 없어 '팔릴지'를 확인할 수 없다. 빌라는 같은 건물 거래가 수년째 없는 경우가 흔하다.
+    legal_topics: []
+    checks: [국토부 실거래가 공개시스템에서 같은 건물 마지막 매매일 확인(확인 후 raw/liquidity_manual.json 에 기록), crawl --molit --months 60 으로 같은 건물 거래 이력 수집]
+
   CO_OWNED_WHOLE_SALE:
     title: 공유 부동산 전체 일괄매각(추정)
     severity: REVIEW

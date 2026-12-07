@@ -180,7 +180,14 @@ def build(d: dict, raw_status_relation: list[str] | None = None, loan_rate: floa
     vflags = {f.get("code") for f in val.get("flags", []) if isinstance(f, dict)}
     if vflags & {"MICRO_UNIT_LIQUIDITY", "VILLA_PRICE_OPACITY"}:
         adj -= 0.05; why.append("자료: 초소형·빌라 가격 불투명 → -5%p")
-    ps["on_time"] = min(0.85, max(0.15, ps["on_time"] + adj))
+    lq = d.get("liquidity") or {}
+    if lq.get("gate") == "KILL":
+        adj -= 0.35; why.append(f"자료: 환금성 KILL — {lq.get('reason')} → -35%p")
+    elif lq.get("gate") == "REVIEW":
+        adj -= 0.15; why.append(f"자료: 환금성 REVIEW — {lq.get('reason')} → -15%p")
+    elif lq.get("score") is not None and lq["score"] >= 70:
+        adj += 0.05; why.append(f"자료: 환금성 점수 {lq['score']} → +5%p")
+    ps["on_time"] = min(0.85, max(0.05, ps["on_time"] + adj))
     rest = 1 - ps["on_time"]
     ps["discount"], ps["stuck"] = rest * 2 / 3, rest / 3
     ps = _norm(ps)

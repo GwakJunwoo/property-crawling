@@ -46,7 +46,8 @@ class Decision:
     opinions: dict
     rights: dict = field(default_factory=dict)
     source_texts: dict = field(default_factory=dict)
-    post_bid: dict = field(default_factory=dict)      # 낙찰 이후 시나리오 트리·확률가중 난이도 점수  # 명세서·현황조사 원문 + 쉬운 말 해석 + 에이전트 쟁점
+    post_bid: dict = field(default_factory=dict)
+    liquidity: dict = field(default_factory=dict)     # 환금성 게이트(같은 건물·인근 최근 거래)      # 낙찰 이후 시나리오 트리·확률가중 난이도 점수  # 명세서·현황조사 원문 + 쉬운 말 해석 + 에이전트 쟁점
     open_checks: list[str] = field(default_factory=list)
     resolved: list[dict] = field(default_factory=list)
     rejected_resolutions: list[dict] = field(default_factory=list)
@@ -234,6 +235,8 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
             "ptype": classify(b.case.get("property_type")).to_dict(),
         },
     )
+    from .analysis import liquidity as liquidity_mod
+    dec.liquidity = liquidity_mod.analyze(b, today)
     rel = [o.get("relation") or "" for o in (b.get("get_court_records", "status_survey.occupancy") or [])]
     dec.post_bid = post_bid_mod.build(dec.to_dict(), rel, p.loan_rate, b.case.get("min_bid_price"))
     return dec

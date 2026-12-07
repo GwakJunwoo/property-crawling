@@ -125,6 +125,7 @@ function hoverHtml(c) {
     <div class="row"><span>권리</span><span>말소기준 ${esc((r.baseline_ours || {}).date || "-")} · 인수후보 ${take} · 불일치 ${dis}</span></div>
     <div class="row"><span>명도</span><span>${esc(ev.difficulty || "-")} · ${ev.months_optimistic ?? "-"}~${ev.months_pessimistic ?? "-"}개월</span></div>
     <div class="row"><span>입지 점수</span><span>${c.location.score ?? "-"}</span></div>
+    <div class="row"><span>환금성</span><span>${c.liquidity && c.liquidity.score != null ? c.liquidity.score + "점 · " + esc(c.liquidity.gate) + " · 같은 건물 마지막 거래 " + esc(c.liquidity.same_building_last_trade || "확인 불가") : "-"}</span></div>
     <div class="row"><span>낙찰 후 난이도</span><span>${c.post_bid && c.post_bid.score != null ? c.post_bid.score + "점(" + esc(c.post_bid.grade) + ") · 손실확률 " + Math.round(c.post_bid.loss_probability * 100) + "%" : "-"}</span></div>
     <div class="row"><span>매각기일</span><span>${esc(c.sale_date)} (매각확률 ${c.sale_prob ?? "-"}%)</span></div>
     ${c.remark ? `<div style="margin-top:6px;padding:5px 7px;background:#fff8e6;border-left:3px solid #e0a100;font-size:12px"><b>명세서 원문</b> ${esc(c.remark)}</div>` : ""}
@@ -218,6 +219,7 @@ function panel(c) {
     <div>손익분기 입찰가</div><div>${won(c.break_even)}</div>
     <div>참고 세후 상한</div><div>${c.tax_path.reference_gain_tax_rate != null ? `${c.tax_path.provisional_ceiling ? won(c.tax_path.provisional_ceiling) : "계산 불가"} (양도세 ${Math.round(c.tax_path.reference_gain_tax_rate * 100)}% 경로, 미검증)` : "-"}</div>
   </div>
+  ${c.liquidity && c.liquidity.score != null ? `<div class="reason"><b>환금성 ${c.liquidity.score}점 · ${esc(c.liquidity.gate)}</b> — ${esc(c.liquidity.reason)} <span class="note">(같은 건물 마지막 거래 ${esc(c.liquidity.same_building_last_trade || "확인 불가")}, 인근 12개월 ${c.liquidity.nearby_trades_12m_dated}건, 경매 낙찰 12개월 ${c.liquidity.auction_sold_12m}건${c.liquidity.manual ? " · " + esc(c.liquidity.manual) : ""})</span></div>` : ""}
   ${ladder(c)}
   ${(c.reasons || []).map(x => `<div class="reason">• ${esc(x)}</div>`).join("")}
 

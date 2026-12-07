@@ -127,6 +127,12 @@ def render(d: dict) -> str:
     for r in d["reasons"]:
         L.append(f"- {r}")
     L.append("")
+    lq = d.get("liquidity") or {}
+    if lq:
+        L += ["## 환금성(유동성)", f"- **{lq.get('score')}점 · {lq.get('gate')}** — {lq.get('reason')}",
+              f"- 같은 건물 마지막 거래: {lq.get('same_building_last_trade') or '확인 불가'} (날짜 있는 거래 {lq.get('same_building_trades_dated')}건, 날짜 없는 {lq.get('same_building_trades_undated')}건)",
+              f"- 인근 12개월 날짜 있는 거래 {lq.get('nearby_trades_12m_dated')}건 · 날짜 없는 인근 사례 {lq.get('nearby_trades_undated')}건 · 경매 낙찰 12개월 {lq.get('auction_sold_12m')}건",
+              *[f"- 근거: {e}" for e in lq.get("evidence") or []], f"- _{lq.get('note')}_", ""]
     L += _source_section(d.get("source_texts") or {})
     L += _rights_section(d.get("rights") or {}, c)
     L += _post_bid_section(d.get("post_bid") or {})

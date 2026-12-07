@@ -90,6 +90,7 @@ def case_record(run: Path, out: Path) -> dict | None:
         "opinions": op_out, "checks": d.get("open_checks", []),
         "source_texts": d.get("source_texts") or {},
         "post_bid": d.get("post_bid") or {},
+        "liquidity": d.get("liquidity") or {},
         "remark": next((t["text"] for t in (d.get("source_texts") or {}).get("texts", []) if t["source"] == "매각물건명세서"), None),
         "images": images, "geo": geo,
         "links": {"detail": m.get("detail_url"), "appraisal_pdf": crawler.get("appraisal_pdf"),

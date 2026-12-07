@@ -327,6 +327,21 @@ def analyze(b: CaseBundle, profile: InvestorProfile | None = None, today: date |
             if giver and all(norm(h) not in giver and giver not in norm(h) for h in holders):
                 hit("UNDERTAKING_PARTY_MISMATCH", f"확약 제출: {m.group(1)} / 등기 임차권자: {', '.join(holders)}",
                     [b.ev("get_court_records", "sale_spec_remarks")])
+    # ---- 환금성(유동성) 게이트: 단기매도는 강하게(KILL/REVIEW), 그 외 전략은 한 단계 완화
+    if mode == "full":
+        from . import liquidity as liq_mod
+        lq = liq_mod.analyze(b, today)
+        short = (profile.strategy == "단기매도")
+        soften = {"KILL": "REVIEW", "REVIEW": "WARN", "WARN": "INFO"}
+        detail = (f"{lq['reason']} · 점수 {lq['score']}/100 (같은 건물 날짜있는 거래 {lq['same_building_trades_dated']}건·"
+                  f"날짜없는 {lq['same_building_trades_undated']}건, 인근 12개월 {lq['nearby_trades_12m_dated']}건, "
+                  f"경매 낙찰 12개월 {lq['auction_sold_12m']}건)" + (f" · {lq['manual']}" if lq.get("manual") else ""))
+        code = {"KILL": "LIQUIDITY_STALE", "REVIEW": "LIQUIDITY_UNKNOWN" if lq["months_since_same_building_trade"] is None else "LIQUIDITY_THIN",
+                "WARN": "LIQUIDITY_THIN"}.get(lq["gate"])
+        if code:
+            sev = lq["gate"] if short else soften[lq["gate"]]
+            hit(code, detail, [Evidence("analysis", "liquidity", lq["score"])], severity=sev)
+
     # ---- 방공제(주택 소액임차인 최우선변제액)로 대출 부족
     sdp = b.get("get_tenant_burden", "assumed_amount.small_deposit_priority")
     if pt.cfg.get("housing") is True and sdp and (b.case.get("min_bid_price") or 0) * profile.loan_ltv < sdp * 1.5:
