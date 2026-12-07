@@ -157,17 +157,24 @@ def analyze(b: CaseBundle, today: date | None = None, extra_anchors: list[dict] 
     same_area_recent = 0
     for i, t in enumerate(b.get("get_market_value", "comparable_trades", []) or []):
         d = _parse_month(t.get("traded_month"))
-        if not d or not t.get("price"):
+        if not t.get("price"):
             continue
-        age = _months_between(d, today)
-        same = bool(area and t.get("area_m2") and abs(t["area_m2"] / area - 1) <= 0.05)
+        undated = d is None
+        age = _months_between(d, today) if d else 12.0  # 거래월 미상 → 1년 전 거래로 보수 가정
+        same = bool(area and t.get("area_m2") and abs(t["area_m2"] / area - 1) <= max(0.05, tol))
         if (t.get("traded_month"), t.get("floor"), int(t["price"])) in seen_molit:
             continue  # 자체 수집 국토부 자료와 같은 거래 — 이중계산 방지
-        if same and age <= 12:
+        if same and age <= 12 and not undated:
             same_area_recent += 1
-        anchors.append(Anchor(f"실거래 {t.get('traded_month')} {t.get('floor', '?')}층{'' if same else ' (면적 다름)'}",
-                              int(t["price"]), (1.5 if same else 0.5) * _decay(age), age,
-                              b.ev("get_market_value", f"comparable_trades.{i}.price")))
+        val, note = int(t["price"]), ""
+        if not same and area and t.get("area_m2") and vc.get("unit_price_mode"):
+            val, note = int(t["price"] / t["area_m2"] * area), f"㎡당 단가 × {area}㎡ 환산"
+        label = t.get("traded_month") or (t.get("address") or "거래월 미상")
+        w = (1.5 if same else 0.5) * _decay(age) * (0.7 if undated else 1.0)
+        anchors.append(Anchor(f"실거래 {label} {str(t.get('floor', '')) + '층' if t.get('floor') else ''}{'' if same else ' (면적 다름)'}".strip(),
+                              val, w, age, b.ev("get_market_value", f"comparable_trades.{i}.price"),
+                              "; ".join(x for x in (note, "거래월 미상(12개월 전 가정)" if undated else "",
+                                                    f"{t.get('distance_m')}m" if t.get("distance_m") else "") if x)))
 
     # 2) 실거래 평균(VX-C): 면적대가 넓고 편차가 크면, 또는 같은 면적 최근 거래가 따로 있으면 가중치를 낮춘다
     for j in b.get("get_market_value", "judgments", []) or []:

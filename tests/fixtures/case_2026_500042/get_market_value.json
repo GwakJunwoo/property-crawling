@@ -1,0 +1,120 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 11:17",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002402026013050004211?from=ai_mcp",
+ "_note": "경매레이더 커넥터 응답에서 분석에 쓰는 필드만 옮김(2026-12-07 수집)",
+ "state": "ready",
+ "case": {
+  "case_no": "2026타경500042",
+  "court": "인천지방법원",
+  "item_no": 1,
+  "address": "인천광역시 남동구 만수동 921-18 1층101호",
+  "property_type": "연립주택,다세대,빌라",
+  "appraisal_price": 76000000,
+  "min_bid_price": 37240000,
+  "sale_date": "2027-01-18",
+  "status": "진행 중"
+ },
+ "estimate": {
+  "estimated_market_value": 106637973,
+  "min_bid_price": 37240000,
+  "appraisal_price": 76000000,
+  "level": "저평가",
+  "value_score": 73,
+  "as_of": "2026-11-28"
+ },
+ "value_range": {
+  "low": 103134210,
+  "high": 111728728,
+  "confidence": "낮음"
+ },
+ "estimate_methods": [
+  {
+   "method": "인근 유사 빌라 실거래 평당가 (노후)",
+   "value": 107431469,
+   "samples": 13
+  }
+ ],
+ "comparable_trades": [
+  {
+   "address": "만수동 915-11",
+   "area_m2": 34.13,
+   "price": 70000000,
+   "distance_m": 131
+  },
+  {
+   "address": "만수동 915-9",
+   "area_m2": 34.13,
+   "price": 62000000,
+   "distance_m": 142
+  },
+  {
+   "address": "구월동 1260-10",
+   "area_m2": 35.76,
+   "price": 77500000,
+   "distance_m": 268
+  },
+  {
+   "address": "구월동 1312-3",
+   "area_m2": 39.42,
+   "price": 79000000,
+   "distance_m": 354
+  },
+  {
+   "address": "구월동 1316-3",
+   "area_m2": 37.01,
+   "price": 79000000,
+   "distance_m": 389
+  },
+  {
+   "address": "만수동 950-16",
+   "area_m2": 49.22,
+   "price": 115000000,
+   "distance_m": 415
+  },
+  {
+   "address": "만수동 883-45",
+   "area_m2": 38.2,
+   "price": 55000000,
+   "distance_m": 499
+  },
+  {
+   "address": "만수동 883-45",
+   "area_m2": 38.2,
+   "price": 91000000,
+   "distance_m": 499
+  }
+ ],
+ "judgments": [
+  {
+   "code": "VX-B",
+   "judge": "건물판독기",
+   "result": "참고",
+   "finding": "다세대",
+   "detail": "1층(다세대 비선호) · 준공 37년"
+  },
+  {
+   "code": "VX-N",
+   "result": "해당 자료 없음"
+  },
+  {
+   "code": "VX-C",
+   "result": "해당 자료 없음"
+  },
+  {
+   "code": "VX-D",
+   "judge": "빌라 실거래 비교기",
+   "result": "참고",
+   "finding": "인근 빌라 실거래 13건 · 대지지분 평당 768만 · 면적 환산 1.1억 · 노후",
+   "facts": [
+    {
+     "label": "이 물건 대지지분",
+     "value": "46.23㎡"
+    }
+   ]
+  }
+ ]
+}

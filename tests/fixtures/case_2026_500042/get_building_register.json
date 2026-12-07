@@ -1,0 +1,33 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 11:17",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002402026013050004211?from=ai_mcp",
+ "_note": "경매레이더 커넥터 응답에서 분석에 쓰는 필드만 옮김(2026-12-07 수집)",
+ "case": {
+  "case_no": "2026타경500042",
+  "court": "인천지방법원",
+  "item_no": 1,
+  "address": "인천광역시 남동구 만수동 921-18 1층101호",
+  "property_type": "연립주택,다세대,빌라",
+  "appraisal_price": 76000000,
+  "min_bid_price": 37240000,
+  "sale_date": "2027-01-18",
+  "status": "진행 중"
+ },
+ "building": {
+  "main_use": "공동주택",
+  "structure": "벽돌구조",
+  "floors_above": 3,
+  "floors_below": 1,
+  "use_approval_date": "1989-05-15",
+  "age_years": 37,
+  "total_floor_area_m2": 328.55,
+  "households": 8
+ },
+ "violation": {
+  "state": "판정 자료 없음"
+ }
+}

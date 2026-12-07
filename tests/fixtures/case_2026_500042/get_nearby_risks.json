@@ -1,0 +1,79 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 11:17",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002402026013050004211?from=ai_mcp",
+ "_note": "경매레이더 커넥터 응답에서 분석에 쓰는 필드만 옮김(2026-12-07 수집)",
+ "case": {
+  "case_no": "2026타경500042",
+  "court": "인천지방법원",
+  "item_no": 1,
+  "address": "인천광역시 남동구 만수동 921-18 1층101호",
+  "property_type": "연립주택,다세대,빌라",
+  "appraisal_price": 76000000,
+  "min_bid_price": 37240000,
+  "sale_date": "2027-01-18",
+  "status": "진행 중"
+ },
+ "power_infra": {
+  "nearest_line": {
+   "voltage_kv": 345,
+   "distance_m": 1928
+  },
+  "tower_estimated_in_parcel": 0,
+  "towers_within_100m": 0,
+  "substation": {
+   "distance_m": 1420,
+   "voltage_kv": 154
+  }
+ },
+ "avoid_facilities": {
+  "radius_m": 2000,
+  "count": 38,
+  "by_kind": {
+   "여관·모텔": 28,
+   "여인숙": 4,
+   "축사": 2,
+   "양계장": 2,
+   "폐기물재활용시설": 1,
+   "묘지": 1
+  },
+  "nearest": [
+   {
+    "kind": "여관·모텔",
+    "name": "청운모텔",
+    "distance_m": 676
+   },
+   {
+    "kind": "여인숙",
+    "name": "새여인숙",
+    "distance_m": 773
+   },
+   {
+    "kind": "여인숙",
+    "name": "오여인숙",
+    "distance_m": 791
+   },
+   {
+    "kind": "여관·모텔",
+    "name": "명성여관",
+    "distance_m": 841
+   },
+   {
+    "kind": "축사",
+    "name": "인천축산",
+    "distance_m": 1018
+   },
+   {
+    "kind": "폐기물재활용시설",
+    "name": "종성산업(주)",
+    "distance_m": 1304
+   }
+  ]
+ },
+ "regulated_areas": [],
+ "redevelopment_zones": [],
+ "district_unit_plan": []
+}

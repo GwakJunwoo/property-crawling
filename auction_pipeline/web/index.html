@@ -96,7 +96,7 @@ function renderList() {
     <div class="item" data-i="${i}" onclick="select(${i}, true)">
       <div class="t"><span class="badge b-${esc(c.verdict)}">${esc(c.verdict)}</span> ${esc(c.court)} ${esc(c.case_no)}</div>
       <div class="a">${esc(c.address)}</div>
-      <div class="n">${esc(c.ptype || "")} · 매각 ${esc(c.sale_date)} · 최저 ${man(c.min_bid)} · <b>상한 ${c.feasible ? man(c.ceiling) : "불가"}</b></div>
+      <div class="n">${esc(c.ptype || "")} · 매각 ${esc(c.sale_date)} · 최저 ${man(c.min_bid)} · <b>상한 ${c.feasible ? man(c.ceiling) + (c.verdict === "패스" ? "(참고)" : "") : "불가"}</b></div>
       <div class="n" style="color:#6b7480">예상 ${esc((c.range || {}).text || "-")}${c.geo ? "" : " · 좌표 찾는 중"}</div>
     </div>`).join("") || '<div class="empty" style="padding:20px">runs/*/decision.json 이 없습니다.</div>';
 }
@@ -184,7 +184,7 @@ function panel(c) {
   <div class="tabs">${Object.keys(c.opinions || {}).map((a, i) => `<button class="${i ? "" : "on"}" onclick="tab(this,'${a}')">${AGENT[a] || a} · ${esc(c.opinions[a].verdict)}</button>`).join("") || '<span class="note">에이전트 의견 없음</span>'}</div>
   ${Object.entries(c.opinions || {}).map(([a, o], i) => `<div class="op" data-agent="${a}" ${i ? "hidden" : ""}>
     <p>${esc(o.summary)}</p>
-    <ul>${(o.findings || []).map(f => `<li>${f.topic ? `<b>[${esc(f.topic)}]</b> ` : ""}${esc(f.claim)}${(f.cites || []).length ? `<div class="cite">${f.cites.map(x => `${esc(x.id)} <span class="${x.verified ? "v" : "x"}">${x.verified ? "검증" : "미검증"}</span>`).join(" · ")}</div>` : ""}</li>`).join("")}</ul>
+    <ul>${(o.findings || []).map(f => `<li>${f.topic ? `<b>[${esc(f.topic)}]</b> ` : ""}${esc(f.claim)}${(f.cites || []).length ? `<div class="cite">${f.cites.map(x => { const data = /^(get_|decision|analysis|estimate_bid|raw\/|molit|self_location)/.test(x.id || ""); return `${esc(x.id)} <span class="${x.verified ? "v" : "x"}">${data ? (x.verified ? "자료 대조" : "자료 미확인") : (x.verified ? "원문 검증" : "미검증")}</span>`; }).join(" · ")}</div>` : ""}</li>`).join("")}</ul>
     ${a === "tax" ? '<div class="note">세무사 agent 의견은 실무 참고용이며 공식 세법 해석이나 세무 자문이 아닙니다.</div>' : ""}
   </div>`).join("")}
 

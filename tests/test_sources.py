@@ -121,7 +121,8 @@ def test_type_risks_and_tax_path(tmp_path):
     assert "OFFICETEL_HOUSING_USE" in codes and "HOUSING_COUNT" not in codes
     tp = dec.ceiling["tax_path"]
     assert tp["class"] == "오피스텔" and tp["housing_for_tax"] is True and tp["reference_gain_tax_rate"] == 0.77
-    assert tp["provisional_ceiling"] < dec.ceiling["ceiling"] and not tp["verified"]
+    assert (tp["provisional_ceiling"] or 0) < dec.ceiling["ceiling"] and not tp["verified"]  # 77% 경로면 상한이 줄거나 불성립
+    assert "UNDERTAKING_PARTY_MISMATCH" in codes  # 확약: 주택도시보증공사 vs 등기 임차권자 성O경
 
     # 상가로 바꾸면 상가임대차 REVIEW 와 비주택 세율 경로
     cp = json.loads((d / "raw" / "get_case.json").read_text(encoding="utf-8"))
@@ -131,3 +132,15 @@ def test_type_risks_and_tax_path(tmp_path):
     codes = {f["code"] for f in dec.document_risk["findings"]}
     assert "COMMERCIAL_LEASE" in codes
     assert dec.ceiling["tax_path"]["reference_gain_tax_rate"] == 0.55
+
+
+def test_villa_lease_registry_and_party_mismatch():
+    """실물건(인천 2026타경500042 만수동 빌라): 임차권 '인수' 표시는 KILL 이 아니라 REVIEW, 확약 주체 불일치 탐지."""
+    b = CaseBundle.load(FIX / "case_2026_500042")
+    d = decide(b, InvestorProfile(cash_available=20_000_000, loan_ltv=0.6, holding_months=6, strategy="단기매도"), {}, TODAY)
+    f = {x["code"]: x for x in d.document_risk["findings"]}
+    assert f["REGISTRY_ASSUMED_RIGHT"]["severity"] == "REVIEW"
+    assert "UNDERTAKING_PARTY_MISMATCH" in f and "LOAN_SMALL_DEPOSIT_DEDUCTION" in f
+    assert d.verdict == "조건부" and d.ceiling["feasible"]
+    assert all(r["agree"] for r in d.rights["rights"])  # 레이더 '인수' = 재계산 '인수후보'
+    assert d.valuation["ptype"]["class"] == "빌라"

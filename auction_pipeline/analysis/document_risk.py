@@ -11,6 +11,7 @@ rules/failure_cases.yaml 의 실패 케이스 라이브러리와 대조한다.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -197,7 +198,16 @@ def analyze(b: CaseBundle, profile: InvestorProfile | None = None, today: date |
             mark = e.get("mark")
             ev = Evidence("get_registry_summary", f"registry.{si}.entries.{ei}", f"{e.get('date')} {e.get('right')} {mark}")
             if mark == "인수":
-                hit("REGISTRY_ASSUMED_RIGHT", f"{e.get('date')} {e.get('right')} {e.get('amount_won') or ''}", [ev])
+                lease = "임차권" in (e.get("right") or "") and b.has("get_tenant_burden")
+                if lease:
+                    # 임차권(등기) 인수는 보증금 문제다: 금액·한도·확약 해소는 임차인 인수액 규칙과 권리분석 시나리오가 판단한다.
+                    resolved = bool(b.get("get_tenant_burden", "assumed_amount.burden_resolved"))
+                    hit("REGISTRY_ASSUMED_RIGHT",
+                        f"{e.get('date')} {e.get('right')} {e.get('amount_won') or ''} — 대항력 임차권. "
+                        + ("경매레이더 임차인 판정은 확약·말소동의로 부담 해소" if resolved else "인수 금액은 임차인 인수액 기준으로 판단"),
+                        [ev], severity="REVIEW")
+                else:
+                    hit("REGISTRY_ASSUMED_RIGHT", f"{e.get('date')} {e.get('right')} {e.get('amount_won') or ''}", [ev])
             elif not mark:
                 hit("REGISTRY_UNMARKED", f"{e.get('date')} {e.get('right')} — 표시 없음", [ev])
     for i, o in enumerate(b.get("get_registry_summary", "owners", []) or []):
@@ -291,6 +301,23 @@ def analyze(b: CaseBundle, profile: InvestorProfile | None = None, today: date |
         hit("ROAD_ACCESS_CHECK", "도로접면 정보 " + ("없음" if b.has("get_land_info") else "미수집(get_land_info)"))
     if "MULTI_TENANT_HOUSE" in enabled and len(tenants) >= 3:
         hit("MULTI_TENANT_HOUSE", f"임차인 {len(tenants)}명")
+
+    # ---- 확약서 제출자 vs 등기 임차권 명의자(리스크 관리자 agent 제안 규칙)
+    if b.get("get_tenant_burden", "assumed_amount.burden_resolved"):
+        rem = " ".join(str(r.get("text", "")) for r in b.get("get_court_records", "sale_spec_remarks", []) or [])
+        m = re.search(r"([^\s(,]+)의\s*(?:말소\s*동의\s*|대항력\s*포기\s*|배당\s*포기\s*)?확약", rem)
+        norm = lambda x: re.sub(r"(주식회사|\(주\)|㈜|\s)", "", x or "")
+        holders = [e.get("holder") for s_ in b.get("get_registry_summary", "registry", []) or [] for e in s_.get("entries", []) or []
+                   if "임차권" in (e.get("right") or "") and e.get("holder")]
+        if m and holders:
+            giver = norm(m.group(1))
+            if giver and all(norm(h) not in giver and giver not in norm(h) for h in holders):
+                hit("UNDERTAKING_PARTY_MISMATCH", f"확약 제출: {m.group(1)} / 등기 임차권자: {', '.join(holders)}",
+                    [b.ev("get_court_records", "sale_spec_remarks")])
+    # ---- 방공제(주택 소액임차인 최우선변제액)로 대출 부족
+    sdp = b.get("get_tenant_burden", "assumed_amount.small_deposit_priority")
+    if pt.cfg.get("housing") is True and sdp and (b.case.get("min_bid_price") or 0) * profile.loan_ltv < sdp * 1.5:
+        hit("LOAN_SMALL_DEPOSIT_DEDUCTION", f"소액임차 최우선변제 기준 {sdp:,}원 vs 최저가 기준 계획 대출 {int((b.case.get('min_bid_price') or 0) * profile.loan_ltv):,}원")
 
     # ---- 권리분석 엔진 결과(중심축): 불일치·명도난이도·확약 실패 꼬리 위험
     if rights is not None:

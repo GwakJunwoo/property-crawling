@@ -146,7 +146,8 @@ def analyze(b: CaseBundle, rules: dict | None = None) -> RightsAnalysis:
             if "가처분" in right:
                 note = "후순위라도 건물철거·토지인도 가처분이면 소멸하지 않음(피보전권리 확인)"
         rm = e.get("mark")
-        same = (rm == our) or (our == "소멸" and rm in ("소멸", "말소기준")) or (our == "말소기준" and rm == "말소기준")
+        same = (rm == our) or (our == "소멸" and rm in ("소멸", "말소기준")) or (our == "말소기준" and rm == "말소기준") \
+            or (our == "인수후보" and rm == "인수")
         if our == "인수후보" and rm == "소멸":
             if resolved:
                 note += " / 경매레이더는 확약·포기로 소멸 판정 — 확약 효력에 의존"

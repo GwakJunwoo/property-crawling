@@ -1,0 +1,66 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 11:17",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002402026013050004211?from=ai_mcp",
+ "_note": "경매레이더 커넥터 응답에서 분석에 쓰는 필드만 옮김(2026-12-07 수집)",
+ "state": "ready",
+ "case": {
+  "case_no": "2026타경500042",
+  "court": "인천지방법원",
+  "item_no": 1,
+  "address": "인천광역시 남동구 만수동 921-18 1층101호",
+  "property_type": "연립주택,다세대,빌라",
+  "appraisal_price": 76000000,
+  "min_bid_price": 37240000,
+  "sale_date": "2027-01-18",
+  "status": "진행 중"
+ },
+ "bid_used": {
+  "value": 37240000,
+  "source": "지금 최저가"
+ },
+ "market_value": 76000000,
+ "costs": [
+  {
+   "item": "취득세",
+   "won": 409640,
+   "note": "1주택 기준"
+  },
+  {
+   "item": "명도비",
+   "won": 1296360
+  },
+  {
+   "item": "미납관리비",
+   "won": 0,
+   "note": "추정"
+  },
+  {
+   "item": "인수보증금",
+   "won": 0,
+   "note": "임차권등기 말소 확약(확약서·대항력 포기 등) — 매수인 인수 부담 해소."
+  },
+  {
+   "item": "기타",
+   "won": 0
+  }
+ ],
+ "cost_total": 1706000,
+ "total_investment": 38946000,
+ "break_even_bid": 73890840,
+ "confidence": "low",
+ "funding": {
+  "bid_deposit": 3724000,
+  "loan_amount": 22344000,
+  "own_money_needed": 16602000
+ },
+ "rental_scenario": {
+  "rent_deposit": 7600000,
+  "monthly_rent": 313500,
+  "note": "월세는 추정치"
+ },
+ "market_note": "시세 데이터가 어려워 감정가(법원 감정평가액)를 시장가치 기준으로 사용했습니다"
+}

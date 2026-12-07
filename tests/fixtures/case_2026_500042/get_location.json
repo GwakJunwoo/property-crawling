@@ -1,0 +1,129 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 11:17",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002402026013050004211?from=ai_mcp",
+ "_note": "경매레이더 커넥터 응답에서 분석에 쓰는 필드만 옮김(2026-12-07 수집)",
+ "case": {
+  "case_no": "2026타경500042",
+  "court": "인천지방법원",
+  "item_no": 1,
+  "address": "인천광역시 남동구 만수동 921-18 1층101호",
+  "property_type": "연립주택,다세대,빌라",
+  "appraisal_price": 76000000,
+  "min_bid_price": 37240000,
+  "sale_date": "2027-01-18",
+  "status": "진행 중"
+ },
+ "location": [
+  {
+   "topic": "전철역",
+   "finding": "1.2km 내 전철역 3곳",
+   "nearest": [
+    {
+     "name": "만수역 인천",
+     "distance_m": 557
+    },
+    {
+     "name": "모래내시장역 인천",
+     "distance_m": 616
+    },
+    {
+     "name": "남동구청역 인천",
+     "distance_m": 1109
+    }
+   ]
+  },
+  {
+   "topic": "학교",
+   "finding": "도보권 학교 9곳",
+   "nearest": [
+    {
+     "name": "문일여자고등학교",
+     "kind": "고등학교",
+     "distance_m": 436
+    },
+    {
+     "name": "인천신월초등학교",
+     "kind": "초등학교",
+     "distance_m": 663
+    },
+    {
+     "name": "인천만수북초등학교",
+     "kind": "초등학교",
+     "distance_m": 677
+    }
+   ]
+  },
+  {
+   "topic": "학원가",
+   "finding": "700m 내 학원 54곳",
+   "nearest": []
+  },
+  {
+   "topic": "공공기관",
+   "finding": "1km 내 공공기관 12곳",
+   "nearest": [
+    {
+     "name": "구월4동행정복지센터",
+     "distance_m": 432
+    }
+   ]
+  },
+  {
+   "topic": "병원",
+   "finding": "종합병원 1곳 인접",
+   "nearest": [
+    {
+     "name": "의료법인 길의료재단 길병원",
+     "kind": "종합병원",
+     "distance_m": 1426
+    },
+    {
+     "name": "일등병원",
+     "kind": "병원",
+     "distance_m": 281
+    }
+   ]
+  },
+  {
+   "topic": "버스정류장",
+   "finding": "800m 내 정류장 92곳",
+   "nearest": [
+    {
+     "name": "은성아파트",
+     "distance_m": 169
+    }
+   ]
+  },
+  {
+   "topic": "기피시설",
+   "finding": "반경 2km 내 등록된 기피시설이 확인되지 않았습니다",
+   "nearest": []
+  },
+  {
+   "topic": "상가·편의시설",
+   "finding": "500m 내 점포 21곳",
+   "nearest": [
+    {
+     "name": "CU 남동타운점",
+     "distance_m": 44
+    }
+   ]
+  }
+ ],
+ "parks": [
+  {
+   "name": "만수공원",
+   "kind": "어린이공원",
+   "distance_m": 167
+  },
+  {
+   "name": "남동열린공원",
+   "kind": "근린공원",
+   "distance_m": 280
+  }
+ ]
+}

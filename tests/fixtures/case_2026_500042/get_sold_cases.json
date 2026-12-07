@@ -1,0 +1,86 @@
+{
+ "schema_version": "1",
+ "source": "경매레이더",
+ "as_of": "2026-12-07 11:17",
+ "ok": true,
+ "found": true,
+ "detail_url": "https://auction-radar.com/auction/B0002402026013050004211?from=ai_mcp",
+ "_note": "경매레이더 커넥터 응답에서 분석에 쓰는 필드만 옮김(2026-12-07 수집)",
+ "case": {
+  "case_no": "2026타경500042",
+  "court": "인천지방법원",
+  "item_no": 1,
+  "address": "인천광역시 남동구 만수동 921-18 1층101호",
+  "property_type": "연립주택,다세대,빌라",
+  "appraisal_price": 76000000,
+  "min_bid_price": 37240000,
+  "sale_date": "2027-01-18",
+  "status": "진행 중"
+ },
+ "similar_sold": [
+  {
+   "address": "인천광역시 남동구 간석동 508-50 2층203호",
+   "sold_date": "2026.11.27",
+   "appraisal_price": 100000000,
+   "sold_price": 56139099,
+   "sold_to_appraisal_pct": 56.1,
+   "fail_count_before_sale": 3
+  },
+  {
+   "address": "인천광역시 남동구 만수동 926-5 1층102호",
+   "sold_date": "2026.11.13",
+   "appraisal_price": 98000000,
+   "sold_price": 48070000,
+   "sold_to_appraisal_pct": 49.1,
+   "fail_count_before_sale": 3
+  },
+  {
+   "address": "인천광역시 남동구 만수동 933-7 2층302호",
+   "sold_date": "2026.11.11",
+   "appraisal_price": 80000000,
+   "sold_price": 46689900,
+   "sold_to_appraisal_pct": 58.4,
+   "fail_count_before_sale": 3
+  },
+  {
+   "address": "인천광역시 남동구 만수동 894-14 명성빌라 비동 4층402호",
+   "sold_date": "2026.11.09",
+   "appraisal_price": 99000000,
+   "sold_price": 62000000,
+   "sold_to_appraisal_pct": 62.6,
+   "fail_count_before_sale": 3
+  },
+  {
+   "address": "인천광역시 남동구 만수동 6-36 3층301호",
+   "sold_date": "2026.10.22",
+   "appraisal_price": 73000000,
+   "sold_price": 36000000,
+   "sold_to_appraisal_pct": 49.3,
+   "fail_count_before_sale": 3
+  },
+  {
+   "address": "인천광역시 남동구 남촌동 351-4 3층301호",
+   "sold_date": "2026.10.20",
+   "appraisal_price": 80000000,
+   "sold_price": 63255000,
+   "sold_to_appraisal_pct": 79.1,
+   "fail_count_before_sale": 2
+  },
+  {
+   "address": "인천광역시 남동구 만수동 1-291 3층302호",
+   "sold_date": "2026.10.20",
+   "appraisal_price": 85000000,
+   "sold_price": 43455000,
+   "sold_to_appraisal_pct": 51.1,
+   "fail_count_before_sale": 3
+  },
+  {
+   "address": "인천광역시 남동구 구월동 7-10 1층102호",
+   "sold_date": "2026.10.16",
+   "appraisal_price": 79000000,
+   "sold_price": 42690000,
+   "sold_to_appraisal_pct": 54,
+   "fail_count_before_sale": 3
+  }
+ ]
+}
