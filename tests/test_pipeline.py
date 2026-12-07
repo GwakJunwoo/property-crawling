@@ -263,3 +263,22 @@ def test_source_texts_verbatim_with_plain_explanation():
     p = InvestorProfile(cash_available=20_000_000, loan_ltv=0.6, holding_months=6, strategy="단기매도")
     md = render(decide(b, p, {}, TODAY).to_dict())
     assert "## 원문 (매각물건명세서·현황조사)" in md and raw[0]["text"] in md
+
+
+def test_post_bid_scenarios_probabilities_and_score():
+    """낙찰 이후 시나리오: 단계마다 확률 합 1, 근거·법·해결 과정이 있고, 확약 구조가 실패 확률을 바꾼다."""
+    from conftest import FIX
+    b = CaseBundle.load(FIX / "case_2026_501442")
+    p = InvestorProfile(cash_available=20_000_000, cash_stretch=40_000_000, loan_ltv=0.6, holding_months=6,
+                        target_return=0.0, strategy="단기매도")
+    pb = decide(b, p, {}, TODAY).post_bid
+    assert [s["key"] for s in pb["stages"]] == ["잔금", "권리", "명도", "매도", "세금"]
+    for s in pb["stages"]:
+        assert abs(sum(x["p"] for x in s["branches"]) - 1) < 1e-3
+        assert s["laws"] and all(x["steps"] and x["basis"] for x in s["branches"])
+    rights = next(s for s in pb["stages"] if s["key"] == "권리")
+    fail = sum(x["p"] for x in rights["branches"] if x["key"] in ("fail", "tail"))
+    assert abs(fail - 0.15) < 1e-3          # HUG 확약 vs 개인 등기 → party_mismatch 가정 15%
+    assert 0 < pb["score"] < 100 and pb["grade"]
+    from auction_pipeline.report import render
+    assert "## 낙찰 이후 시나리오와 난이도 점수" in render(decide(b, p, {}, TODAY).to_dict())

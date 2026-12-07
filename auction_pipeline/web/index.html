@@ -68,6 +68,11 @@ svg text{font-family:inherit}
 .src blockquote{margin:4px 0 6px;padding:8px 10px;background:#fff8e6;border-left:4px solid #e0a100;white-space:pre-wrap;font-size:13px}
 .plain{background:#f3f7ff;border-radius:6px;padding:6px 10px;margin:4px 0 10px;font-size:12.5px}
 .plain ul{margin:4px 0;padding-left:18px}
+.stage{border:1px solid #e3e7ee;border-radius:8px;padding:6px 10px;margin:6px 0}
+.stage summary{cursor:pointer}
+.pbar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:4px}
+.pbar span{display:block;height:100%}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
 </style>
 </head>
 <body>
@@ -120,6 +125,7 @@ function hoverHtml(c) {
     <div class="row"><span>권리</span><span>말소기준 ${esc((r.baseline_ours || {}).date || "-")} · 인수후보 ${take} · 불일치 ${dis}</span></div>
     <div class="row"><span>명도</span><span>${esc(ev.difficulty || "-")} · ${ev.months_optimistic ?? "-"}~${ev.months_pessimistic ?? "-"}개월</span></div>
     <div class="row"><span>입지 점수</span><span>${c.location.score ?? "-"}</span></div>
+    <div class="row"><span>낙찰 후 난이도</span><span>${c.post_bid && c.post_bid.score != null ? c.post_bid.score + "점(" + esc(c.post_bid.grade) + ") · 손실확률 " + Math.round(c.post_bid.loss_probability * 100) + "%" : "-"}</span></div>
     <div class="row"><span>매각기일</span><span>${esc(c.sale_date)} (매각확률 ${c.sale_prob ?? "-"}%)</span></div>
     ${c.remark ? `<div style="margin-top:6px;padding:5px 7px;background:#fff8e6;border-left:3px solid #e0a100;font-size:12px"><b>명세서 원문</b> ${esc(c.remark)}</div>` : ""}
   </div>`;
@@ -150,6 +156,30 @@ function ladder(c) {
     s += `<text x="${x(p.v)}" y="${y}" font-size="11" text-anchor="${anchor}" fill="${p.color}">${esc(p.label)} ${man(p.v)}</text>`;
   });
   return s + "</svg>";
+}
+
+// ---------------------------------------------------------------- 낙찰 이후 시나리오
+function postBid(c) {
+  const pb = c.post_bid || {};
+  if (!pb.stages) return '<div class="note">시나리오 없음</div>';
+  const pct = x => (x * 100).toFixed(x < 0.01 ? 1 : 0) + "%";
+  const col = d => d >= 80 ? "#c0392b" : d >= 55 ? "#e67e22" : d >= 35 ? "#f1c40f" : "#27ae60";
+  let h = `<div class="kv">
+    <div>종합 난이도</div><div class="big">${pb.score}점 · ${esc(pb.grade)}</div>
+    <div>손실 확률</div><div>${pct(pb.loss_probability)} <span class="note">${esc(pb.loss_probability_note)}</span></div>
+    <div>확률가중 추가비용</div><div>${won(pb.expected_extra_cost)} (양도세 별도 ${won(pb.expected_tax)})</div>
+    <div>낙찰 후 현금 여유</div><div>${won(pb.cash_room_after_bid)} / 한도 ${won(pb.cash_cap)}</div>
+    <div>기준</div><div>${esc(pb.bid_basis_note)} (${won(pb.bid_basis)})</div>
+  </div>
+  <div class="reason">가장 가능성 높은 흐름 (${pct(pb.most_likely_path.p)}): ${pb.most_likely_path.steps.map(esc).join(" → ")}</div>
+  <div class="reason">가장 어려운 흐름 (${pct(pb.worst_path.p)}): ${pb.worst_path.steps.map(esc).join(" → ")}</div>`;
+  h += pb.stages.map(st => `<details class="stage"><summary><b>${esc(st.title)}</b> — ${st.score}점(${esc(st.grade)}) <span class="note">가중 ${Math.round(st.weight * 100)}%</span>
+      <div class="pbar">${st.branches.map(b => `<span title="${esc(b.name)} ${pct(b.p)}" style="width:${b.p * 100}%;background:${col(b.difficulty)}"></span>`).join("")}</div></summary>
+    <div class="note">관련 법(원문 검증 전): ${st.laws.map(esc).join(" · ")}</div>
+    <table><tr><th>갈래</th><th class="num">확률</th><th class="num">난이도</th><th class="num">기간</th><th class="num">추가비용</th></tr>
+    ${st.branches.map(b => `<tr><td><span class="dot" style="background:${col(b.difficulty)}"></span>${esc(b.name)}${b.note ? `<div class="note">${esc(b.note)}</div>` : ""}<div class="note">해결: ${b.steps.map(esc).join(" → ")}</div></td><td class="num">${pct(b.p)}</td><td class="num">${b.difficulty}</td><td class="num">${b.months ? b.months + "개월" : "-"}</td><td class="num">${b.cost ? won(b.cost) : "-"}</td></tr>`).join("")}</table>
+    <div class="note">확률 근거: ${esc(st.branches[0].basis)}</div></details>`).join("");
+  return h + `<div class="note">${esc(pb.note)}</div>`;
 }
 
 // ---------------------------------------------------------------- 원문 우선
@@ -203,6 +233,9 @@ function panel(c) {
   <div class="note">명도 종합: ${esc(ev.hardest || "-")} · 난이도 ${esc(ev.difficulty || "-")} · ${ev.months_optimistic ?? "-"}~${ev.months_pessimistic ?? "-"}개월(기본 ${ev.months_base ?? "-"}) · 경매레이더 명도비 ${won(ev.radar_eviction_cost)}</div>
   <table><tr><th>권리 시나리오</th><th class="num">인수액</th><th class="num">보유</th><th class="num">손실없는 상한</th><th>현금</th></tr>
   ${(c.scenarios || []).map(s => `<tr><td>${esc(s.label)}</td><td class="num">${man(s.assumed_burden)}</td><td class="num">${s.holding_months}개월</td><td class="num">${s.no_loss_ceiling ? won(s.no_loss_ceiling) : "-"}</td><td>${s.cash_ok_at_min_bid ? '<span class="ok">✓</span>' : '<span class="no">✗</span>'}</td></tr>`).join("")}</table>
+
+  <h3 class="core">낙찰 이후 시나리오 — 난이도 ${c.post_bid && c.post_bid.score != null ? c.post_bid.score + "점(" + esc(c.post_bid.grade) + ")" : "-"}</h3>
+  ${postBid(c)}
 
   <h3>에이전트 분석</h3>
   <div class="tabs">${Object.keys(c.opinions || {}).map((a, i) => `<button class="${i ? "" : "on"}" onclick="tab(this,'${a}')">${AGENT[a] || a} · ${esc(c.opinions[a].verdict)}</button>`).join("") || '<span class="note">에이전트 의견 없음</span>'}</div>

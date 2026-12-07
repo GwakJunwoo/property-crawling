@@ -24,6 +24,7 @@ from pathlib import Path
 
 from .analysis import document_risk, funding, location, rights as rights_mod, valuation
 from .analysis import source_texts as source_texts_mod
+from .analysis import post_bid as post_bid_mod
 from .bundle import CaseBundle
 from .ptype import classify
 from .profile import InvestorProfile
@@ -44,7 +45,8 @@ class Decision:
     document_risk: dict
     opinions: dict
     rights: dict = field(default_factory=dict)
-    source_texts: dict = field(default_factory=dict)  # 명세서·현황조사 원문 + 쉬운 말 해석 + 에이전트 쟁점
+    source_texts: dict = field(default_factory=dict)
+    post_bid: dict = field(default_factory=dict)      # 낙찰 이후 시나리오 트리·확률가중 난이도 점수  # 명세서·현황조사 원문 + 쉬운 말 해석 + 에이전트 쟁점
     open_checks: list[str] = field(default_factory=list)
     resolved: list[dict] = field(default_factory=list)
     rejected_resolutions: list[dict] = field(default_factory=list)
@@ -203,7 +205,7 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
         checks += (o or {}).get("required_checks", []) or []
     checks = list(dict.fromkeys(checks))
 
-    return Decision(
+    dec = Decision(
         verdict=verdict,
         reasons=reasons,
         ceiling=ceiling,
@@ -231,6 +233,9 @@ def decide(b: CaseBundle, p: InvestorProfile, opinions: dict | None = None, toda
             "ptype": classify(b.case.get("property_type")).to_dict(),
         },
     )
+    rel = [o.get("relation") or "" for o in (b.get("get_court_records", "status_survey.occupancy") or [])]
+    dec.post_bid = post_bid_mod.build(dec.to_dict(), rel, p.loan_rate, b.case.get("min_bid_price"))
+    return dec
 
 
 def _tax_path(b, p, v, dr, extra, ra, bc) -> dict:

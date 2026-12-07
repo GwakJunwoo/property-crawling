@@ -34,6 +34,36 @@ def _source_section(st: dict) -> list[str]:
     return L
 
 
+def _post_bid_section(pb: dict) -> list[str]:
+    """낙찰 이후 시나리오 트리 — 단계별 갈래·확률·난이도·법·해결 과정."""
+    if not pb:
+        return []
+    L = ["## 낙찰 이후 시나리오와 난이도 점수",
+         f"- **종합 난이도 {pb['score']}점({pb['grade']})** · 손실 확률 {pb['loss_probability']:.0%} · "
+         f"확률가중 추가비용 {_won(pb['expected_extra_cost'])} · 확률가중 양도세 {_won(pb.get('expected_tax'))} · "
+         f"낙찰 후 남는 현금 여유 {_won(pb.get('cash_room_after_bid'))}(한도 {_won(pb.get('cash_cap'))})",
+         f"- 기준: {pb['bid_basis_note']} ({_won(pb['bid_basis'])})",
+         f"- 가장 가능성 높은 흐름(결합확률 {pb['most_likely_path']['p']:.1%}): " + " → ".join(pb["most_likely_path"]["steps"]),
+         f"- 가장 어려운 흐름(결합확률 {pb['worst_path']['p']:.3%}): " + " → ".join(pb["worst_path"]["steps"]),
+         f"- _{pb['note']}_", ""]
+    for st in pb["stages"]:
+        L.append(f"### {st['title']} — {st['score']}점({st['grade']}, 가중치 {st['weight']:.0%})")
+        L.append(f"관련 법(원문 검증 전): {', '.join(st['laws'])}")
+        L.append("")
+        L.append("| 갈래 | 확률 | 난이도 | 기간 | 추가비용 | 메모 |")
+        L.append("|---|---:|---:|---:|---:|---|")
+        for b in st["branches"]:
+            L.append(f"| {b['name']} | {b['p']:.0%} | {b['difficulty']} | {str(b['months']) + '개월' if b.get('months') else '-'} | "
+                     f"{_won(b.get('cost')) if b.get('cost') else '-'} | {b.get('note') or ''} |")
+        L.append("")
+        L.append(f"확률 근거: {st['branches'][0]['basis']}")
+        L.append("")
+        for b in st["branches"]:
+            L.append(f"- **{b['name']}** 해결 과정: " + " → ".join(b["steps"]))
+        L.append("")
+    return L
+
+
 def _rights_section(r: dict, c: dict) -> list[str]:
     """권리분석 — 리포트의 중심. 말소기준 → 권리별 인수/소멸 → 점유자·명도 → 시나리오별 손실없는 상한."""
     if not r:
@@ -99,6 +129,7 @@ def render(d: dict) -> str:
     L.append("")
     L += _source_section(d.get("source_texts") or {})
     L += _rights_section(d.get("rights") or {}, c)
+    L += _post_bid_section(d.get("post_bid") or {})
     L.append("## 입찰가")
     rng = m.get("estimate_range") or {}
     L.append(f"- 경매레이더 예상 범위: {rng.get('text', '없음')} ({rng.get('basis', '')}) — 예상이며 낙찰가를 보장하지 않습니다.")
